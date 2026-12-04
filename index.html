@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PIXELBOX — Arcade</title>
+<style>
+:root{--paper:#F4F1EA;--ink:#18181B;--coral:#FF5A5F;--yellow:#FFD166;--blue:#3A86FF;--mint:#06D6A0;--shadow:4px 4px 0px #18181B}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer;font-weight:900;border:2.5px solid var(--ink);background:white;color:var(--ink);padding:11px 16px;box-shadow:var(--shadow);transition:transform .12s,box-shadow .12s}button:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}button:active{transform:translate(4px,4px);box-shadow:none}
+.topbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:18px clamp(16px,4vw,54px);border-bottom:2.5px solid var(--ink);background:#fff}
+.logo{font-size:clamp(25px,4vw,34px);font-weight:1000;letter-spacing:-2px;background:var(--yellow);border:2.5px solid var(--ink);padding:4px 12px;box-shadow:var(--shadow);transform:rotate(-2deg)}
+.search{margin-left:auto;min-width:min(260px,100%);flex:0 1 340px;padding:12px 14px;border:2.5px solid var(--ink);background:var(--paper);outline:none;font-weight:700}
+main{max-width:1240px;margin:auto;padding:30px clamp(16px,4vw,42px) 60px}
+.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;margin:12px 0 25px;flex-wrap:wrap}.eyebrow{font-weight:1000;letter-spacing:2px;color:#555;font-size:12px}.hero h1{font-size:clamp(34px,6vw,62px);line-height:.98;letter-spacing:-3px;margin:8px 0}.hero p{margin:8px 0 0;color:#555;font-weight:650}
+.filters{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0 26px}.filter{padding:8px 14px;box-shadow:2px 2px 0 var(--ink);font-size:13px}.filter.active{background:var(--blue);color:white}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:20px}
+.game-card{border:2.5px solid var(--ink);background:white;box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:285px;overflow:hidden}
+.cover{height:142px;display:grid;place-items:center;border-bottom:2.5px solid var(--ink);font-size:66px;position:relative;overflow:hidden}
+.cover:before,.cover:after{content:"";position:absolute;border:2px solid rgba(24,24,27,.22);width:160px;height:160px;transform:rotate(35deg)}
+.cover:after{width:90px;height:90px;transform:rotate(-25deg)}
+.cover span{position:relative;z-index:1;filter:drop-shadow(3px 3px 0 rgba(24,24,27,.22))}
+.card-body{padding:15px;display:flex;flex:1;flex-direction:column}.card-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.category{font-size:11px;font-weight:1000;text-transform:uppercase;letter-spacing:1px;color:#555}.status{font-size:10px;font-weight:1000;padding:5px 7px;border:2px solid var(--ink);background:#eee;white-space:nowrap}.status.ready{background:var(--mint)}.card-body h2{font-size:19px;line-height:1.05;margin:14px 0 8px;letter-spacing:-.5px}.card-body p{font-size:13px;color:#666;margin:0 0 16px}.card-body button{margin-top:auto;width:100%}.card-body button.primary{background:#FF5A5F;color:#fff;text-shadow:1px 1px 0 #18181B;box-shadow:var(--shadow)}
+.empty{grid-column:1/-1;text-align:center;padding:45px;border:2.5px dashed var(--ink);font-weight:800}
+#gameView{display:none;max-width:1180px;margin:auto;padding:22px clamp(12px,3vw,34px) 60px}
+.game-head{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap;margin-bottom:18px}.back{background:var(--yellow)}.game-title{font-size:clamp(25px,4vw,38px);font-weight:1000;letter-spacing:-1.5px;margin:0}
+.layout{display:grid;grid-template-columns:minmax(280px, min(58vw,560px)) minmax(260px,1fr);gap:24px;align-items:start}
+.board-wrap{width:100%;max-width:560px;margin:auto}.board{width:100%;max-width:480px;aspect-ratio:1 / 1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border:3px solid var(--ink);box-shadow:var(--shadow);margin:auto;overflow:hidden;touch-action:manipulation}
+.square{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;border:0;padding:0;margin:0;box-shadow:none!important;transform:none!important;cursor:pointer;pointer-events:auto;user-select:none;line-height:1;color:#18181b}.square svg{width:76%;height:76%;display:block;margin:auto;pointer-events:none}.piece-svg{overflow:visible}.board.locked .square{cursor:not-allowed}.square:focus-visible{outline:4px solid var(--blue);outline-offset:-4px;z-index:2}
+.square.light{background:#F3E9D4}.square.dark{background:#A66B4F}.square.selected{background:#FFD166!important;outline:4px solid var(--blue);outline-offset:-4px;z-index:1}
+.square.legal:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:rgba(6,214,160,.85);pointer-events:none}
+.square.capture:after{content:"";position:absolute;inset:4px;border:5px solid rgba(255,90,95,.9);border-radius:50%;pointer-events:none}
+.piece{z-index:1;pointer-events:none}
+.coords{position:absolute;font-size:9px;font-weight:900;opacity:.65;left:3px;bottom:2px;pointer-events:none}
+.side{display:grid;gap:14px}.panel{background:white;border:2.5px solid var(--ink);box-shadow:var(--shadow);padding:15px}.panel h3{font-size:14px;text-transform:uppercase;letter-spacing:1px;margin:0 0 12px}
+.mode-row{display:flex;gap:8px;flex-wrap:wrap}.mode-row button{flex:1;min-width:100px;font-size:12px;padding:9px}.mode-row button.active{background:var(--blue);color:#fff}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:10px}.settings label{font-size:11px;font-weight:900;display:grid;gap:5px}.settings select{width:100%;padding:9px;border:2px solid var(--ink);background:var(--paper);font-weight:750}
+.start-match{display:block;width:100%;margin-top:13px;background:var(--mint);font-size:18px;padding:15px 12px;border-width:3px;box-shadow:5px 5px 0 var(--ink)}.start-match:disabled{background:#ddd;color:#666;cursor:default;opacity:.8;transform:none;box-shadow:3px 3px 0 var(--ink)}.action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row button{flex:1;font-size:12px;padding:9px}.clock-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.clock{padding:10px;border:2px solid var(--ink);background:var(--paper);font-size:20px;font-weight:1000;text-align:center;font-variant-numeric:tabular-nums}.clock.active{background:var(--yellow)}
+#statusText{font-weight:900;font-size:13px;background:#f5f3ee;padding:10px;border:2px dashed #aaa}
+#magnus{display:flex;gap:10px;align-items:center}.avatar{width:45px;height:45px;flex:0 0 45px;border:2px solid var(--ink);background:var(--yellow);display:grid;place-items:center;font-size:25px}.quote{font-size:12px;font-weight:700;line-height:1.4}.quote b{display:block;margin-bottom:3px}
+.history{max-height:170px;overflow:auto;font-size:12px;font-weight:750;line-height:1.8;display:grid;grid-template-columns:repeat(2,1fr);gap:0 12px}.history span{border-bottom:1px solid #eee;padding:2px}
+#promotionModal,#noticeModal,#devModal{display:none;position:fixed;inset:0;background:rgba(24,24,27,.72);z-index:60;place-items:center;padding:18px}
+#devModal{z-index:80}
+.promos button{width:76px;height:76px;display:grid;place-items:center;padding:8px}
+.promos button svg{width:48px;height:48px;display:block;margin:auto}
+body.game-active{overflow:hidden}
+body.game-active>.topbar{display:none}
+body.game-active #gameView,body.game-active #chefView,body.game-active #pianoView,body.game-active #lastTurnView,body.game-active #bunkerView,body.game-active #triviaView{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;margin:0;padding:20px clamp(14px,3vw,42px) 38px;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);z-index:30}
+body.game-active #gameView{display:block}
+body.game-active #chefView{display:block}
+body.game-active #pianoView{display:block}
+body.game-active #lastTurnView{display:block}
+body.game-active #triviaView{display:block}
+body.game-active #gameView[hidden],body.game-active #chefView[hidden],body.game-active #pianoView[hidden],body.game-active #lastTurnView[hidden],body.game-active #bunkerView[hidden],body.game-active #triviaView[hidden]{display:none!important}
+
+.modal{width:min(430px,100%);background:var(--paper);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:24px;text-align:center}.modal h2{margin:0 0 8px;font-size:25px}.modal p{font-weight:700;color:#555}.promos{display:flex;gap:10px;justify-content:center;margin:18px 0}.promos button{font-size:35px;padding:7px 12px;background:white}
+
+/* ======================== PIANO RUSH ======================== */
+#pianoView{display:none;max-width:1240px;margin:0 auto;padding:18px clamp(14px,3vw,38px) 42px}
+.piano-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.piano-title{margin:0;font-size:clamp(26px,5vw,42px);font-weight:1000;letter-spacing:-1.8px}
+.piano-setup,.piano-hud,.piano-stage,.piano-controls{border:3px solid var(--ink);background:#fff;box-shadow:var(--shadow)}
+.piano-setup{padding:18px;display:grid;grid-template-columns:1fr minmax(240px,360px);gap:18px;align-items:end;margin-bottom:14px}
+.piano-setup h2{margin:5px 0;font-size:24px}.piano-setup p{margin:5px 0;color:#555;font-weight:700}
+.piano-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}.piano-options label{display:grid;gap:5px;font-size:11px;font-weight:1000}.piano-options select{padding:10px;border:2px solid var(--ink);background:var(--paper);font-weight:800;min-width:0}
+.piano-start{grid-column:1/-1;background:var(--mint);font-size:17px;padding:13px}
+.piano-hud{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-bottom:12px}.piano-stat{padding:10px 12px;border-right:2px solid var(--ink);display:grid;gap:3px}.piano-stat:last-child{border:0}.piano-stat span{font-size:10px;font-weight:1000;letter-spacing:1px;color:#555}.piano-stat strong{font-size:clamp(18px,3vw,27px);font-weight:1000;font-variant-numeric:tabular-nums}.piano-hearts{letter-spacing:2px;font-size:20px!important;white-space:nowrap}
+.piano-progress{height:13px;border:2px solid var(--ink);background:#e8e5dd;margin-bottom:12px;overflow:hidden}.piano-progress i{display:block;height:100%;width:0;background:var(--blue);transition:width .1s linear}
+.piano-stage{position:relative;width:min(100%,620px);height:min(66vh,610px);min-height:380px;margin:0 auto;overflow:hidden;background:#fff;border-width:3px;box-shadow:6px 6px 0 var(--ink);touch-action:manipulation}
+.piano-lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.piano-lane{position:relative;border-right:3px solid var(--ink);overflow:hidden}.piano-lane:last-child{border:0}.piano-lane:nth-child(1){background:linear-gradient(180deg,rgba(255,90,95,.12),rgba(255,90,95,.22))}.piano-lane:nth-child(2){background:linear-gradient(180deg,rgba(255,209,102,.12),rgba(255,209,102,.24))}.piano-lane:nth-child(3){background:linear-gradient(180deg,rgba(6,214,160,.12),rgba(6,214,160,.23))}.piano-lane:nth-child(4){background:linear-gradient(180deg,rgba(58,134,255,.12),rgba(58,134,255,.23))}
+.piano-note{position:absolute;left:12%;width:76%;height:24px;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);border-radius:3px;z-index:2}.piano-note.l0{background:var(--coral)}.piano-note.l1{background:var(--yellow)}.piano-note.l2{background:var(--mint)}.piano-note.l3{background:var(--blue)}
+.piano-hitline{position:absolute;left:0;right:0;bottom:82px;border-top:4px dashed var(--ink);z-index:3;pointer-events:none}.piano-hitline:after{content:"ZONA DE IMPACTO";position:absolute;right:8px;top:-22px;background:var(--paper);padding:2px 6px;font-size:9px;font-weight:1000;letter-spacing:1px}
+.piano-keys{width:min(100%,620px);margin:12px auto 0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.piano-key{height:62px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);font-size:22px;font-weight:1000;padding:5px}.piano-key:nth-child(1){background:var(--coral)}.piano-key:nth-child(2){background:var(--yellow)}.piano-key:nth-child(3){background:var(--mint)}.piano-key:nth-child(4){background:var(--blue)}.piano-key small{display:block;font-size:10px}.piano-key.pressed{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.piano-float{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:8;font-size:clamp(19px,4vw,30px);font-weight:1000;text-shadow:2px 2px #fff;pointer-events:none;animation:pianoPop .65s ease-out forwards;white-space:nowrap}.piano-float.perfect{color:#07996f}.piano-float.good{color:#b37a00}.piano-float.miss{color:var(--coral)}@keyframes pianoPop{0%{opacity:0;translate:0 15px;scale:.8}20%{opacity:1}100%{opacity:0;translate:0 -55px;scale:1.1}}
+.piano-countdown{position:absolute;inset:0;z-index:9;display:none;place-items:center;background:rgba(244,241,234,.82);font-size:clamp(70px,18vw,130px);font-weight:1000;text-shadow:5px 5px var(--yellow)}
+#pianoEndModal{display:none;position:fixed;inset:0;z-index:95;background:rgba(24,24,27,.76);place-items:center;padding:18px}.piano-end-card{width:min(460px,100%);padding:25px;background:var(--paper);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);text-align:center}.piano-end-card h2{margin:4px 0 8px;font-size:29px}.piano-final-score{font-size:42px;font-weight:1000;margin:12px}.piano-end-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.piano-end-actions button:first-child{background:var(--mint)}
+@media(max-width:620px){.piano-setup{grid-template-columns:1fr}.piano-hud{grid-template-columns:repeat(2,1fr)}.piano-stat:nth-child(2){border-right:0}.piano-stat:nth-child(-n+2){border-bottom:2px solid var(--ink)}.piano-stage{height:56vh;min-height:340px}.piano-key{height:58px}.piano-hitline{bottom:76px}}
+
+@media(max-width:850px){.layout{grid-template-columns:1fr}.side{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.board-wrap{max-width:480px}}
+@media(max-width:520px){.topbar{gap:12px}.search{margin-left:0;flex-basis:100%}.hero h1{letter-spacing:-2px}.side{grid-template-columns:1fr}.panel{padding:12px}.square{font-size:clamp(23px,9vw,42px)}}
+
+/* Navegación multipágina PIXELBOX */
+.topbar{position:sticky;top:0;z-index:15;justify-content:space-between}
+.logo{cursor:pointer;user-select:none}
+.nav-links{display:flex;align-items:center;gap:8px;margin-left:auto}
+.nav-link{background:transparent;box-shadow:none;border:2px solid transparent;padding:9px 13px;font-size:13px}
+.nav-link:hover{transform:translateY(-1px);box-shadow:none;border-color:var(--ink)}
+.nav-link.active{background:var(--yellow);border:2.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.page{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) clamp(16px,4vw,42px) 64px}
+.page[hidden]{display:none!important}
+.home-hero{position:relative;overflow:hidden;background:var(--blue);color:#fff;border:2.5px solid var(--ink);box-shadow:7px 7px 0 var(--ink);padding:clamp(28px,6vw,68px);margin:8px 0 34px}
+.home-hero:after{content:"✦";position:absolute;right:6%;top:4%;font-size:clamp(100px,18vw,210px);line-height:1;color:rgba(255,255,255,.17);transform:rotate(12deg);pointer-events:none}
+.home-hero .eyebrow{color:#fff}.home-hero h1{font-size:clamp(38px,7vw,76px);line-height:.95;letter-spacing:-4px;max-width:800px;margin:14px 0 18px;font-weight:1000}
+.home-hero p{font-size:clamp(15px,2vw,19px);line-height:1.55;max-width:620px;font-weight:650;margin:0 0 25px}
+.hero-cta{background:var(--yellow);font-size:15px;padding:15px 20px}
+.section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:32px 0 16px}
+.section-heading h2{font-size:clamp(24px,4vw,34px);letter-spacing:-1.5px;margin:5px 0 0}
+.featured{display:grid;grid-template-columns:230px 1fr;gap:0;background:#fff;border:2.5px solid var(--ink);box-shadow:var(--shadow);overflow:hidden}
+.featured-art{display:grid;place-items:center;background:var(--yellow);border-right:2.5px solid var(--ink);font-size:100px;min-height:220px}
+.featured-copy{padding:clamp(18px,3vw,30px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.featured-copy h3{font-size:clamp(23px,3vw,32px);margin:8px 0;letter-spacing:-1px}
+.featured-copy p{line-height:1.6;color:#555;max-width:650px;margin:0 0 18px}
+.available-tag{display:inline-block;background:var(--mint);border:2px solid var(--ink);padding:5px 8px;font-size:11px;font-weight:1000}
+.summary-strip{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--coral);border:2.5px solid var(--ink);box-shadow:var(--shadow);padding:22px;margin-top:28px}
+.summary-strip h3{font-size:20px;margin:0 0 5px}.summary-strip p{margin:0;font-weight:700}
+.summary-numbers{font-size:clamp(23px,4vw,34px);font-weight:1000;white-space:nowrap}
+.gallery-intro{margin:8px 0 24px}.gallery-intro h1,.community-intro h1{font-size:clamp(36px,6vw,58px);letter-spacing:-3px;line-height:1;margin:8px 0}
+.gallery-intro p,.community-intro p{color:#555;font-weight:650;line-height:1.6;max-width:720px}
+.gallery-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:18px 0 12px}
+.gallery-tools label{font-size:12px;font-weight:1000;letter-spacing:1px}
+.gallery-tools .search{margin:0;flex:0 1 330px;min-width:220px}
+.gallery-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:34px;padding-top:20px;border-top:2.5px solid var(--ink)}
+.gallery-footer p{font-weight:900;margin:0}
+.community-intro{margin-bottom:28px}
+.news-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.news-card{background:#fff;border:2.5px solid var(--ink);box-shadow:var(--shadow);padding:20px;min-height:175px}
+.news-card .news-date{font-size:11px;font-weight:1000;letter-spacing:1px;color:#666}
+.news-card h3{font-size:20px;line-height:1.15;margin:12px 0 8px}
+.news-card p{color:#555;font-size:14px;line-height:1.55;margin:0}
+.news-card.coral{background:#FFE0DE}.news-card.yellow{background:#FFF0C9}
+.poll{margin-top:30px;background:#fff;border:2.5px solid var(--ink);box-shadow:var(--shadow);padding:clamp(18px,3vw,28px)}
+.poll h2{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;margin:0 0 7px}
+.poll>p{color:#555;font-weight:650;margin:0 0 18px}
+.poll-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.poll-option{display:flex;flex-direction:column;align-items:stretch;gap:8px;background:var(--paper);box-shadow:2px 2px 0 var(--ink);padding:12px;text-align:left}
+.poll-option.selected{background:#DDF8EF;outline:3px solid var(--mint)}
+.poll-option-top{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.poll-option-top strong{font-weight:950}
+.poll-track{height:10px;border:1.5px solid var(--ink);background:#fff;overflow:hidden}
+.poll-fill{height:100%;width:0;background:var(--blue);transition:width .25s}
+.poll-result{font-size:11px;font-weight:900;color:#555}
+.poll-note{font-size:12px!important;margin:14px 0 0!important}
+.game-head .back{background:var(--yellow)}
+#gameView{max-width:1180px}
+@media(max-width:680px){.topbar{padding:13px 15px}.nav-links{gap:2px}.nav-link{padding:8px 9px;font-size:12px}.featured{grid-template-columns:1fr}.featured-art{min-height:135px;border-right:0;border-bottom:2.5px solid var(--ink);font-size:76px}.news-grid,.poll-options{grid-template-columns:1fr}.home-hero h1{letter-spacing:-2px}}
+@media(max-width:420px){.topbar{flex-wrap:wrap}.nav-links{width:100%;justify-content:space-between}.logo{font-size:26px}}
+
+
+/* CHEF CAOS — estilos aislados del motor de ajedrez */
+#chefView{max-width:1240px;margin:0 auto;padding:22px clamp(14px,3vw,38px) 64px}
+.chef-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.chef-title{font-size:clamp(28px,5vw,44px);letter-spacing:-2px;line-height:1;margin:0}
+.chef-subtitle{color:#555;font-weight:700;margin:7px 0 0}
+.chef-panel{background:#fff;border:2.5px solid var(--ink);box-shadow:var(--shadow);padding:16px;margin:14px 0}
+.chef-panel h2,.chef-panel h3{margin:0 0 12px;letter-spacing:-.5px}
+.chef-setup{background:var(--yellow);display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px}
+.chef-setup p{font-weight:700;margin:4px 0 0}
+.chef-setup-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.chef-setup label{display:grid;gap:5px;font-size:11px;font-weight:1000}
+.chef-setup select{border:2px solid var(--ink);background:#fff;padding:11px;font-weight:850;min-width:165px}
+.chef-start{background:var(--mint);font-size:17px;padding:14px 18px;border-width:3px;white-space:nowrap}
+.chef-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.chef-stat{border:2.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:#fff;padding:12px}
+.chef-stat span{display:block;font-size:10px;font-weight:1000;letter-spacing:1px;color:#555}
+.chef-stat strong{display:block;font-size:clamp(22px,4vw,31px);font-weight:1000;font-variant-numeric:tabular-nums}
+.chef-stat.time{background:var(--coral)}
+.chef-tickets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.chef-ticket{border:2.5px solid var(--ink);background:#fff;padding:13px;box-shadow:3px 3px 0 var(--ink);min-width:0}
+.chef-ticket h3{font-size:15px;margin:0 0 8px;line-height:1.15}
+.chef-ticket .recipe{font-size:19px;letter-spacing:1px;min-height:28px}
+.chef-ticket .recipe-label{font-size:11px;color:#555;font-weight:750;line-height:1.4;min-height:30px}
+.chef-patience{height:12px;border:2px solid var(--ink);background:#eee;margin:10px 0 5px;overflow:hidden}
+.chef-patience>i{display:block;height:100%;width:100%;background:var(--mint);transition:width .15s linear}
+.chef-ticket small{font-size:10px;font-weight:900;color:#555}
+.chef-stations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.chef-station{border:2.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:#fff;padding:14px;min-width:0}
+.chef-station h3{font-size:15px;margin:0 0 7px}
+.chef-station p{font-size:12px;line-height:1.4;color:#555;font-weight:700;margin:0 0 10px;min-height:34px}
+.chef-station button{width:100%;margin:4px 0;box-shadow:2px 2px 0 var(--ink);padding:10px 8px;font-size:13px}
+.chef-station .station-action{background:var(--yellow)}
+.chef-progress{height:13px;border:2px solid var(--ink);background:#eee;overflow:hidden;margin:9px 0}
+.chef-progress i{display:block;height:100%;width:0;background:var(--mint);transition:width .1s linear}
+.chef-hand-plate{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chef-hand,.chef-plate{border:2.5px solid var(--ink);background:#fff;box-shadow:3px 3px 0 var(--ink);padding:14px;min-width:0}
+.chef-hand{background:#FFE0DE}
+.chef-hand .big{font-size:clamp(25px,5vw,38px);font-weight:1000;min-height:45px}
+.chef-plate .big{font-size:clamp(22px,4vw,32px);min-height:45px;overflow-wrap:anywhere}
+.chef-hand p,.chef-plate p{font-size:11px;font-weight:800;color:#555;margin:6px 0 0}
+.chef-pantry{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.chef-pantry button{padding:12px 5px;font-size:12px;box-shadow:3px 3px 0 var(--ink)}
+.chef-pantry button span{display:block;font-size:25px;margin-bottom:4px}
+.chef-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.chef-actions button{padding:14px 10px;font-size:14px}
+.chef-deliver{background:var(--mint);font-size:17px!important;border-width:3px}
+.chef-trash{background:#eee}
+.chef-feedback{min-height:42px;padding:11px;border:2px dashed #aaa;background:#f7f5ef;font-size:13px;font-weight:900;margin-top:12px}
+.chef-feedback.good{background:#DDF8EF;border-color:#07966f}
+.chef-feedback.bad{background:#FFE0DE;border-color:var(--coral)}
+.chef-flash{animation:chefFlash .55s ease}
+@keyframes chefFlash{0%{box-shadow:0 0 0 0 rgba(6,214,160,0)}35%{box-shadow:0 0 0 10px rgba(6,214,160,.35)}100%{box-shadow:0 0 0 0 rgba(6,214,160,0)}}
+#chefEndModal{display:none;position:fixed;inset:0;background:rgba(24,24,27,.76);z-index:40;place-items:center;padding:18px}
+.chef-end-modal{width:min(470px,100%);background:var(--paper);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:25px;text-align:center}
+.chef-end-modal h2{font-size:30px;letter-spacing:-1px;margin:0 0 8px}
+.chef-final-score{font-size:clamp(38px,9vw,58px);font-weight:1000;color:var(--coral);margin:12px 0}
+.chef-end-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.chef-end-actions button:first-child{background:var(--mint)}
+@media(max-width:780px){.chef-tickets{grid-template-columns:1fr}.chef-stations{grid-template-columns:1fr 1fr}.chef-setup{grid-template-columns:1fr}}
+@media(max-width:520px){.chef-hud{grid-template-columns:1fr 1fr}.chef-stations{grid-template-columns:1fr}.chef-hand-plate{grid-template-columns:1fr}.chef-pantry{grid-template-columns:repeat(2,minmax(0,1fr))}.chef-pantry button:last-child{grid-column:span 2}.chef-setup-controls{display:grid;grid-template-columns:1fr}.chef-start{width:100%}}
+
+
+/* Easter Egg PIXELBOX: terminal hacker */
+.brand-lockup{display:flex;align-items:center;gap:7px}.secret-badge{display:none;color:#FFD166;font-size:15px;font-weight:1000;border:2px solid #FFD166;border-radius:5px;padding:2px 5px;background:#fff7df;box-shadow:2px 2px 0 #18181B;line-height:1}.secret-badge.unlocked{display:inline-flex}
+.hacker-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);padding:18px;place-items:center}.hacker-overlay.open{display:grid}.hacker-terminal{width:min(720px,100%);max-height:min(90vh,760px);overflow:auto;background:#090D16;color:#06D6A0;border:3px solid #06D6A0;box-shadow:0 0 10px #06D6A0,0 0 28px rgba(6,214,160,.35);font-family:Consolas,Monaco,'Courier New',monospace}.hacker-top{display:flex;align-items:center;gap:12px;padding:13px 15px;border-bottom:2px solid #06D6A0;background:#101827;position:sticky;top:0}.hacker-top strong{font-size:clamp(13px,2.7vw,18px);flex:1}.hacker-lights{display:flex;gap:5px}.hacker-lights i{width:9px;height:9px;border-radius:50%;background:#06D6A0;display:block}.hacker-lights i:nth-child(2){background:#FFD166}.hacker-lights i:nth-child(3){background:#FF5A5F}.hacker-top button,.hacker-code-row button{background:#06D6A0;color:#090D16;border:2px solid #06D6A0;font:900 12px Consolas,monospace;padding:9px 11px;cursor:pointer}.hacker-content{padding:20px;display:grid;gap:16px}.hacker-welcome{line-height:1.8;color:#9fffe0;font-size:13px}.hacker-switch{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px;border:1px solid #087e68;background:#0d1721}.hacker-switch b{display:block;font-size:13px}.hacker-switch small{display:block;color:#7da99e;margin-top:5px;font-size:11px}.hacker-toggle{position:relative;display:inline-block;width:54px;height:28px;flex:0 0 auto}.hacker-toggle input{opacity:0;width:0;height:0}.hacker-toggle span{position:absolute;inset:0;background:#303b46;border:1px solid #718078;cursor:pointer;transition:.2s}.hacker-toggle span:before{content:'OFF';position:absolute;left:3px;top:4px;width:31px;height:18px;background:#090D16;color:#9ba9a3;font-size:9px;display:grid;place-items:center;transition:.2s}.hacker-toggle input:checked+span{background:#064e3b;border-color:#06D6A0;box-shadow:0 0 8px #06D6A0}.hacker-toggle input:checked+span:before{content:'ON';transform:translateX(15px);background:#06D6A0;color:#090D16}.hacker-code{border:1px dashed #06D6A0;padding:15px}.hacker-code label{display:block;margin-bottom:10px;font-weight:900}.hacker-code-row{display:flex;gap:8px}.hacker-code-row input{min-width:0;flex:1;background:#03070d;color:#06D6A0;border:1px solid #06D6A0;padding:11px;font:14px Consolas,monospace;outline:none}.hacker-code-row input:focus{box-shadow:0 0 8px #06D6A0}.hacker-code-message{margin:11px 0 0;font-size:12px;line-height:1.5}.hacker-code-message.good{color:#06D6A0}.hacker-code-message.bad{color:#FF5A5F}.chef-infinite{color:#06D6A0!important;text-shadow:0 0 8px rgba(6,214,160,.65)}
+@media(max-width:520px){.hacker-top{flex-wrap:wrap}.hacker-top strong{order:3;flex-basis:100%}.hacker-code-row{flex-direction:column}.hacker-code-row button{width:100%}}
+
+
+/* ======================== EL ÚLTIMO TURNO ======================== */
+#lastTurnView{display:none;max-width:1320px;margin:0 auto;padding:18px clamp(12px,3vw,38px) 42px;color:#e5e7eb}
+body.game-active #lastTurnView{background:#0F172A!important;color:#e5e7eb}
+.last-turn-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.last-turn-title{font-size:clamp(25px,4vw,40px);font-weight:1000;letter-spacing:-1.5px;margin:0;color:#f8fafc}
+.last-turn-back{background:#FFD166;color:#18181B}
+.lt-panel{background:#172338;border:2.5px solid #18181B;box-shadow:5px 5px 0 #020617;padding:15px;color:#e5e7eb}
+.lt-setup{display:grid;grid-template-columns:1fr minmax(240px,370px);gap:16px;align-items:end}
+.lt-setup p,.lt-muted{color:#9fb0c8;font-weight:650;font-size:13px;line-height:1.5}
+.lt-setup select{width:100%;padding:11px;background:#090D16;color:#06D6A0;border:2px solid #06D6A0;font-weight:900;margin-bottom:9px}
+.lt-start{width:100%;background:#06D6A0;color:#06120f;font-size:17px}
+.lt-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.lt-metric{padding:12px;background:#090D16;border:2px solid #06D6A0;box-shadow:3px 3px 0 #020617}
+.lt-metric span{display:block;color:#8da7a2;font-size:10px;font-weight:1000;letter-spacing:1px}
+.lt-metric strong{display:block;color:#06D6A0;font-size:clamp(22px,4vw,30px);font-variant-numeric:tabular-nums}
+.lt-battery-wrap{height:12px;background:#263449;border:1px solid #06D6A0;margin-top:7px;overflow:hidden}
+#ltBatteryBar{display:block;height:100%;width:100%;background:#06D6A0;transition:width .2s}
+.lt-office{display:grid;grid-template-columns:1fr minmax(240px,1.15fr) 1fr;gap:12px;align-items:stretch}
+.lt-door{display:grid;gap:9px;align-content:start}
+.lt-door h3,.lt-monitor h3{margin:0;color:#06D6A0;font-size:14px;letter-spacing:1px}
+.lt-door-window{height:165px;background:linear-gradient(#050914,#111d2d);border:3px solid #020617;display:grid;place-items:center;position:relative;overflow:hidden}
+.lt-door-window.closed{background:repeating-linear-gradient(90deg,#35445b 0 12px,#1b293c 12px 20px)}
+.lt-door-window .lt-silhouette{font-size:66px;color:#ff394d;text-shadow:0 0 14px #ff102b;display:none}
+.lt-door-window.threat .lt-silhouette{display:block;animation:ltPulse .6s infinite alternate}
+.lt-door-window small{position:absolute;bottom:7px;left:8px;color:#8fa4bd;font-weight:900;font-size:10px}
+@keyframes ltPulse{to{opacity:.35;transform:scale(1.08)}}
+.lt-door button{width:100%;font-size:12px;padding:10px 7px;background:#e2e8f0}
+.lt-door button.lt-danger{background:#ff5a5f;color:#1b090b}
+.lt-door button.lt-light{background:#ffd166}
+.lt-center-office{display:grid;gap:9px}
+.lt-desk{min-height:165px;border:3px solid #020617;background:radial-gradient(ellipse at center,#334155,#111827 70%);display:grid;place-items:center;text-align:center;padding:14px}
+.lt-desk .desk-icon{font-size:52px}.lt-desk strong{color:#06D6A0;letter-spacing:2px}
+.lt-monitor{background:#050b12;border:3px solid #06D6A0;padding:12px;box-shadow:0 0 12px rgba(6,214,160,.12)}
+.lt-monitor button{background:#06D6A0;color:#06120f;width:100%;margin-top:8px}
+.lt-cams{display:none;margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lt-cams.open{display:grid}
+.lt-cam{background:#101c2a!important;color:#b8ffe9!important;border:1px solid #06D6A0!important;box-shadow:none!important;text-align:left;font-size:11px;padding:10px}
+.lt-cam.active{outline:2px solid #FFD166;background:#173b36!important}
+.lt-cam b{display:block;color:#06D6A0;margin-bottom:4px}
+.lt-cam span{font-size:17px}
+.lt-camera-feed{grid-column:1/-1;min-height:250px;border:2px solid #06D6A0;padding:0;color:#e8f4ff;font:12px/1.4 Consolas,monospace;background:#07111a;overflow:hidden;position:relative}
+.lt-cam-scene{height:250px;min-height:250px;position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(#17283a 0 58%,#29394a 58% 61%,#111c2b 61%);}
+.lt-scene-label{position:absolute;z-index:8;left:9px;top:8px;padding:5px 8px;background:rgba(3,8,16,.78);border:1px solid #8aa2b9;color:#d8f4ff;font-weight:900;letter-spacing:1px;font-size:10px}
+.lt-scene-floor{position:absolute;left:0;right:0;bottom:0;height:40%;background:repeating-linear-gradient(90deg,transparent 0 48px,rgba(255,255,255,.06) 49px 50px),linear-gradient(#263548,#101927);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%);z-index:1}
+.lt-scene-entity{position:absolute;z-index:7;left:50%;bottom:27px;transform:translateX(-50%);width:70px;height:125px;filter:drop-shadow(0 0 7px #ff294b);animation:ltEntityPulse 1.15s ease-in-out infinite alternate}.lt-entity-head{position:absolute;left:19px;top:0;width:32px;height:37px;border-radius:48% 48% 42% 42%;background:#03050a;border:1px solid #32101a;box-shadow:0 0 10px #ff163d}.lt-entity-head:after{content:"";position:absolute;left:6px;top:15px;width:5px;height:4px;background:#ff263f;box-shadow:13px 0 #ff263f,0 0 7px 2px #ff163d,13px 0 7px 2px #ff163d}.lt-entity-body{position:absolute;left:10px;top:34px;width:50px;height:72px;background:linear-gradient(90deg,#02040a,#11101a 48%,#02040a);clip-path:polygon(25% 0,75% 0,100% 100%,0 100%);border-top:2px solid #45101b}.lt-entity-body:before,.lt-entity-body:after{content:"";position:absolute;top:8px;width:13px;height:62px;background:#05070c}.lt-entity-body:before{left:-4px;transform:rotate(10deg)}.lt-entity-body:after{right:-4px;transform:rotate(-10deg)}
+.lt-scene-entity small{display:block;text-align:center;font:900 9px Consolas,monospace;letter-spacing:2px;color:#ff9ba8;text-shadow:0 0 8px #ff163d;white-space:nowrap}
+@keyframes ltEntityPulse{to{filter:drop-shadow(0 0 14px #ff294b);transform:translateX(-50%) scale(1.04)}}
+.lt-curtain{position:absolute;z-index:3;top:0;bottom:38%;width:18%;background:repeating-linear-gradient(90deg,#6c1833 0 12px,#a12b4c 13px 19px,#4b1429 20px 26px);box-shadow:inset -8px 0 12px #230b19}.lt-curtain.left{left:0}.lt-curtain.right{right:0;transform:scaleX(-1)}
+.lt-bulb{position:absolute;z-index:4;top:15px;width:12px;height:12px;border-radius:50%;background:#fff4b0;box-shadow:0 0 8px 5px #ffe68a,0 0 23px 10px rgba(255,220,105,.3)}
+.lt-stage{position:absolute;z-index:2;left:25%;right:25%;bottom:30px;height:62px;background:linear-gradient(#8a5a43,#4b2e2a);border:3px solid #1b1720;box-shadow:0 0 0 5px rgba(0,0,0,.25)}
+.lt-table{position:absolute;z-index:3;width:24%;height:15px;bottom:48px;background:#87583c;border:3px solid #211b1b;box-shadow:0 16px 0 -5px #30201d}.lt-table.t1{left:17%}.lt-table.t2{right:17%;bottom:75px}
+.lt-chair{position:absolute;z-index:3;bottom:27px;width:28px;height:40px;border:5px solid #70452e;border-bottom:0;border-radius:8px 8px 0 0}.lt-chair.c1{left:19%}.lt-chair.c2{right:19%}
+.lt-picture{position:absolute;z-index:2;top:44px;width:48px;height:37px;background:linear-gradient(135deg,#e7bd72,#5a806d);border:4px solid #4a3028;box-shadow:0 0 0 2px #b88b56}.lt-picture.p1{left:20%}.lt-picture.p2{right:20%}
+.lt-shelf{position:absolute;z-index:3;top:50px;bottom:37px;width:25%;border:7px solid #65452f;background:repeating-linear-gradient(0deg,transparent 0 38px,#9a6b43 39px 46px);box-shadow:inset 0 0 0 2px #241b17}.lt-shelf.s1{left:5%}.lt-shelf.s2{right:5%}
+.lt-box{position:absolute;z-index:4;width:42px;height:34px;background:linear-gradient(135deg,#bd8b50,#80552e);border:2px solid #4d321e;box-shadow:inset 0 0 0 2px rgba(255,220,160,.18)}.lt-box:after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px solid rgba(60,35,15,.45)}
+.lt-hall-back{position:absolute;z-index:1;left:34%;right:34%;top:28px;bottom:0;background:linear-gradient(90deg,#25394a,#101c2b 48%,#25394a);border-left:3px solid #71869b;border-right:3px solid #71869b;clip-path:polygon(30% 0,70% 0,100% 100%,0 100%)}
+.lt-hall-door{position:absolute;z-index:3;top:65px;width:18%;height:112px;background:linear-gradient(90deg,#493d35,#80664e,#302720);border:4px solid #151d27;box-shadow:inset 0 0 0 3px #a78b68}.lt-hall-door.d1{left:7%}.lt-hall-door.d2{right:7%}
+.lt-hall-light{position:absolute;z-index:4;top:34px;left:50%;width:34px;height:7px;transform:translateX(-50%);background:#fff4b2;box-shadow:0 0 10px 5px rgba(255,235,155,.7)}
+.lt-cam-empty{position:absolute;z-index:8;right:9px;bottom:8px;padding:5px 7px;background:rgba(3,8,16,.75);color:#a8c1d7;font-size:9px;letter-spacing:1px}
+.lt-decoy{background:#FFD166!important;color:#18181B!important}
+.lt-alert{padding:10px;background:#320e18;border:1px solid #ff5a5f;color:#ffb6be;font-size:12px;font-weight:900;min-height:40px;margin-top:10px}
+.lt-consumption{display:flex;gap:5px;align-items:center;color:#9fb0c8;font-size:11px;font-weight:900;margin-top:8px}
+.lt-consumption i{height:12px;width:9px;border:1px solid #06D6A0;display:block}
+.lt-consumption i.on{background:#06D6A0;box-shadow:0 0 5px #06D6A0}
+#ltEndModal{display:none;position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.82);place-items:center;padding:18px}
+.lt-end-card{width:min(480px,100%);padding:25px;background:#101827;color:#e5e7eb;border:3px solid #06D6A0;box-shadow:8px 8px 0 #020617;text-align:center}
+.lt-end-card h2{font-size:clamp(26px,5vw,36px);color:#06D6A0;margin:8px 0}
+.lt-end-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}.lt-end-actions button{flex:1;background:#FFD166}
+.lt-end-actions button:first-child{background:#06D6A0}
+@media(max-width:800px){.lt-office{grid-template-columns:1fr 1fr}.lt-center-office{grid-column:1/-1;grid-row:1}.lt-setup{grid-template-columns:1fr}}
+@media(max-width:520px){.lt-office{grid-template-columns:1fr}.lt-center-office{grid-column:auto;grid-row:auto}.lt-hud{grid-template-columns:1fr 1fr}.lt-hud .lt-metric:last-child{grid-column:1/-1}.lt-door-window{height:110px}.lt-cams{grid-template-columns:1fr 1fr}}
+
+
+/* ======================== ESCAPE DEL BÚNKER ======================== */
+#bunkerView{display:none;max-width:1320px;margin:0 auto;padding:18px clamp(12px,3vw,38px) 42px;color:#e8edf2}
+body.game-active #bunkerView{display:block;background:#202a33!important;color:#e8edf2}
+body.game-active #triviaView{display:block}
+body.game-active #bunkerView[hidden],body.game-active #triviaView[hidden]{display:none!important}
+.bk-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}.bk-head h1{font-size:clamp(24px,4vw,38px);margin:3px 0;letter-spacing:-1.5px}.bk-back{background:#FFD166;color:#18181B}.bk-kicker{font-size:10px;letter-spacing:1.8px;font-weight:1000;color:#9eabb5}.bk-oxygen{border:2.5px solid #18181B;background:#111a20;padding:9px 16px;box-shadow:4px 4px 0 #18181B;display:grid;gap:2px;min-width:135px}.bk-oxygen span,.bk-hud span,.bk-final-stats span{font-size:9px;font-weight:1000;letter-spacing:1px;color:#aab5bd}.bk-oxygen strong{font-size:28px;color:#FF5A5F;font-variant-numeric:tabular-nums}.bk-panel{border:2.5px solid #18181B;box-shadow:4px 4px 0 #18181B;background:#35424c;padding:15px}.bk-setup{display:grid;grid-template-columns:1fr minmax(230px,310px);gap:20px;align-items:center;margin:22px 0}.bk-setup h2{font-size:25px;margin:5px 0}.bk-setup p{line-height:1.6;color:#c4cdd3;font-weight:650;margin:6px 0}.bk-difficulty{display:grid;gap:8px}.bk-difficulty label{font-size:10px;font-weight:1000;color:#FFD166;letter-spacing:1px}.bk-difficulty select{padding:11px;border:2.5px solid #18181B;background:#e8edf2;font-weight:850}.bk-difficulty button{background:#06D6A0;font-size:16px;padding:14px}.bk-hud{display:grid;grid-template-columns:repeat(3,1fr);border:2.5px solid #18181B;background:#10191f;margin:0 0 14px;box-shadow:4px 4px 0 #18181B}.bk-hud>div{padding:10px 14px;border-right:2px solid #45515b;display:grid;gap:3px}.bk-hud>div:last-child{border:0}.bk-hud strong{font-size:19px;color:#06D6A0}.bk-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(250px,.8fr);gap:14px;align-items:start}.bk-room{background:#46545e}.bk-room-top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.bk-room-top h2{margin:3px 0 12px;font-size:22px}.bk-warning{font-size:10px;font-weight:1000;background:#FF5A5F;color:#18181B;padding:7px;border:2px solid #18181B}.bk-scene{position:relative;overflow:hidden;min-height:330px;border:2.5px solid #18181B;background:linear-gradient(180deg,#687780 0%,#46535d 57%,#29343c 58%,#1c252b 100%);padding:24px;display:flex;align-items:center}.bk-scene:before{content:"";position:absolute;left:0;right:0;top:0;height:18px;background:repeating-linear-gradient(90deg,#a7b1b7 0 45px,#67747c 45px 90px);border-bottom:3px solid #18181B}.bk-pipes{position:absolute;left:0;right:0;top:48px;height:9px;background:#9aa6ad;border-top:3px solid #18181B;border-bottom:3px solid #18181B;opacity:.8}.bk-zone-grid{position:relative;z-index:1;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.bk-zone{min-height:115px;background:#aeb8bd;color:#18181B;border:2.5px solid #18181B;box-shadow:4px 4px 0 #18181B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px;text-align:center}.bk-zone>span{font-size:29px}.bk-zone b{font-size:12px}.bk-zone small{font-size:10px;font-weight:850;color:#3d4a51}.bk-zone.done{background:#06D6A0}.bk-zone.locked{background:#7c858a}.bk-exit-zone{background:#FFD166}.bk-room-foot{position:absolute;bottom:7px;left:12px;right:12px;text-align:center;color:#c7d0d5;font-size:9px;font-weight:1000;letter-spacing:1px}.bk-console{margin-top:14px;background:#101a20;min-height:145px}.bk-console-head{display:flex;justify-content:space-between;gap:8px;color:#06D6A0;border-bottom:1px solid #42515b;padding-bottom:8px;font:900 11px Consolas,monospace}.bk-console-head span{color:#FFD166}.bk-console #bkConsoleBody{padding-top:12px;line-height:1.55;font-size:13px;color:#d5e0e5}.bk-console p{margin:5px 0}.bk-console .bk-action{background:#FFD166;color:#18181B;margin:8px 6px 0 0;padding:8px 10px;font-size:12px}.bk-console .bk-action.green{background:#06D6A0}.bk-console input{background:#0b1116;color:#06D6A0;border:2px solid #06D6A0;padding:9px;width:100%;max-width:210px;font:900 20px Consolas,monospace;letter-spacing:5px}.bk-side{display:grid;gap:14px}.bk-side h3,.bk-inventory h3{margin:4px 0 10px}.bk-objectives{padding-left:20px;line-height:2;font-size:12px;font-weight:800;color:#cbd5dc}.bk-objectives li.done{color:#06D6A0;text-decoration:line-through}.bk-clues{background:#29343c}.bk-clues #bkClueLog{font-size:11px;line-height:1.6;color:#d2dce2;min-height:52px}.bk-clue{padding:7px 8px;border-left:3px solid #FFD166;background:#202a31;margin:7px 0}.bk-clues button{width:100%;margin-top:10px;background:#FFD166;font-size:12px}.bk-inventory{margin-top:14px;background:#29343c}.bk-inventory-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.bk-inventory-head small{color:#aab5bd;font-size:10px;font-weight:800}.bk-items{display:flex;gap:9px;flex-wrap:wrap}.bk-item{background:#d5dce0;min-width:110px;color:#18181B;display:grid;gap:3px;text-align:center;padding:9px;font-size:11px}.bk-item span{font-size:22px}.bk-item.equipped{background:#FFD166;outline:3px solid #06D6A0}.bk-item small{font-size:9px}.bk-empty-inventory{font-size:12px;color:#9eabb5}.bk-wire-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.bk-wire{min-width:76px;background:#e6edf0;color:#18181B;padding:9px;font-size:12px}.bk-wire.red{border-bottom:8px solid #FF5A5F}.bk-wire.blue{border-bottom:8px solid #3A86FF}.bk-wire.yellow{border-bottom:8px solid #FFD166}.bk-keypad{display:grid;grid-template-columns:repeat(3,54px);gap:7px;margin-top:10px}.bk-keypad button{padding:9px;background:#dce4e8}.bk-end-card{width:min(450px,100%);background:#35424c;border:3px solid #18181B;box-shadow:8px 8px 0 #18181B;padding:24px;text-align:center;color:#f1f5f7}.bk-end-card h2{font-size:clamp(24px,5vw,36px);margin:8px 0}.bk-end-card p{color:#c7d0d5;font-weight:700}.bk-final-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}.bk-final-stats>div{background:#101a20;border:2px solid #18181B;padding:10px;display:grid;gap:5px}.bk-final-stats strong{font-size:23px;color:#06D6A0}.bk-end-actions{display:flex;gap:10px;flex-wrap:wrap}.bk-end-actions button{flex:1}.bk-end-actions button:first-child{background:#06D6A0}.bk-end-actions button:last-child{background:#FFD166}#bkEndModal{display:none;position:fixed;inset:0;z-index:95;background:#101820d9;place-items:center;padding:18px}
+@media(max-width:760px){.bk-setup,.bk-layout{grid-template-columns:1fr}.bk-zone-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bk-scene{padding:20px 12px;min-height:400px}.bk-hud strong{font-size:15px}.bk-hud>div{padding:8px}.bk-warning{font-size:9px}}
+@media(max-width:420px){.bk-zone{min-height:105px;padding:7px}.bk-zone b{font-size:10px}.bk-zone small{font-size:9px}.bk-zone>span{font-size:24px}.bk-oxygen{min-width:115px}.bk-oxygen strong{font-size:23px}}
+
+
+/* ESCAPE DEL BÚNKER · ocho minijuegos */
+.bk-hud{grid-template-columns:repeat(3,minmax(0,1fr))}.bk-scene{min-height:300px}.bk-zone-grid{grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 0 24px}.bk-zone{min-height:125px;position:relative}.bk-zone .bk-num{position:absolute;top:7px;left:9px;font:1000 12px Consolas,monospace;background:#18181B;color:#FFD166;padding:3px 7px}.bk-zone.locked{opacity:.5;filter:grayscale(.7)}.bk-zone.done{background:#06D6A0}.bk-zone.final{background:#FFD166}.bk-clues-log{color:#d5e0e5;font-size:12px;line-height:1.6;min-height:32px;margin:8px 0}.bk-clue-entry{padding:7px 9px;margin:6px 0;background:#202a31;border-left:3px solid #FFD166}.bk-puzzle-copy{color:#e5edf1;line-height:1.55;font-size:13px}.bk-puzzle-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.bk-puzzle-actions button,.bk-puzzle-body button{background:#FFD166;color:#18181B;padding:9px 12px}.bk-puzzle-body{padding-top:10px}.bk-puzzle-body input,.bk-puzzle-body select{background:#0b1116;color:#06D6A0;border:2px solid #06D6A0;padding:9px;font-weight:900;max-width:100%}.bk-puzzle-body input[type=number]{width:85px}.bk-puzzle-body input[type=range]{accent-color:#06D6A0}.bk-puzzle-grid{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.bk-puzzle-grid button{min-width:48px;min-height:46px}.bk-puzzle-grid .selected{background:#06D6A0}.bk-puzzle-note{background:#101a20;border:1px dashed #06D6A0;padding:10px;margin:10px 0;color:#06D6A0;font:700 12px Consolas,monospace}.bk-puzzle-feedback{min-height:24px;color:#FFD166;font-weight:900;margin:8px 0}.bk-simon-light{width:64px;height:64px;border:3px solid #18181B;border-radius:10px;box-shadow:3px 3px 0 #18181B;font-size:24px}.bk-simon-light.red{background:#FF5A5F}.bk-simon-light.blue{background:#3A86FF}.bk-simon-light.yellow{background:#FFD166}.bk-simon-light.green{background:#06D6A0}.bk-simon-light:active{filter:brightness(1.35)}.bk-reflex-track{height:34px;border:2.5px solid #18181B;background:linear-gradient(90deg,#FF5A5F 0 40%,#06D6A0 40% 60%,#FF5A5F 60%);position:relative;margin:16px 0;overflow:hidden}.bk-reflex-marker{position:absolute;top:-3px;bottom:-3px;width:5px;background:#fff;border:1px solid #18181B;left:0}.bk-end-card{background:#35424c}
+@media(max-width:760px){.bk-zone-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bk-scene{min-height:480px}.bk-hud{grid-template-columns:1fr 1fr}.bk-hud>div:last-child{grid-column:1/-1}}
+
+
+/* Puzle 6 · historial de pistas */
+.p6-history{margin:12px 0 8px;padding:12px;background:#101a20;border:2px solid #3b4b55;border-radius:8px;color:#f4f7f8}
+.p6-history-title{display:block;margin-bottom:9px;color:#FFD166;font:900 11px Consolas,monospace;letter-spacing:1px}
+.p6-history-empty{color:#aebdc5;font-size:12px;padding:5px 0}
+.p6-history-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px;margin:7px 0 0;background:#202a31;border:1px solid #42515a;border-radius:6px}
+.p6-attempt-number{color:#aebdc5;font:900 11px Consolas,monospace}
+.p6-attempt-symbols{min-width:105px;font-size:19px;letter-spacing:2px}
+.p6-result{display:inline-flex;align-items:center;padding:5px 8px;border-radius:5px;font-size:12px;font-weight:1000;white-space:nowrap}
+.p6-result.exact{background:#c9f7dc;color:#075b32;border:1px solid #06D6A0}
+.p6-result.misplaced{background:#fff0bd;color:#765000;border:1px solid #FFD166}
+@media(max-width:520px){.p6-history-row{gap:6px}.p6-attempt-symbols{width:100%;min-width:0}.p6-result{font-size:11px}}
+
+
+/* ======================== TRIVIA EXPRÉS ======================== */
+#triviaView{display:none;max-width:1180px;margin:0 auto;padding:18px clamp(14px,3vw,38px) 48px}
+.trivia-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.trivia-title{margin:0;font-size:clamp(28px,5vw,44px);font-weight:1000;letter-spacing:-2px}
+.trivia-setup,.trivia-game-panel,.trivia-stat,.trivia-question-card{background:#fff;border:2.5px solid var(--ink);box-shadow:var(--shadow)}
+.trivia-setup{padding:clamp(16px,3vw,26px);display:grid;grid-template-columns:1fr minmax(250px,380px);gap:20px;align-items:center;background:var(--yellow)}
+.trivia-setup h2{margin:4px 0 8px;font-size:clamp(22px,4vw,32px)}.trivia-setup p{font-weight:700;color:#454545;line-height:1.5}
+.trivia-setup-controls{display:grid;gap:12px}.trivia-setup-controls label{display:grid;gap:5px;font-size:11px;font-weight:1000;letter-spacing:.5px}.trivia-setup-controls select{padding:11px;border:2.5px solid var(--ink);background:#fff;font-weight:850;min-width:0}
+.trivia-start{background:var(--coral);color:#fff;font-size:18px;padding:15px;border-width:3px}
+.trivia-hud{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.trivia-stat{padding:11px 13px;display:grid;gap:3px}.trivia-stat span{font-size:10px;font-weight:1000;letter-spacing:1px;color:#555}.trivia-stat strong{font-size:clamp(19px,3vw,28px);font-weight:1000;font-variant-numeric:tabular-nums}.trivia-stat.score{background:var(--yellow)}.trivia-stat.streak{background:#ffe0a8}.trivia-stat.multiplier{background:#d9f8ed}
+.trivia-question-card{padding:clamp(16px,3vw,26px);margin-bottom:13px}.trivia-question-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.trivia-chip{display:inline-block;border:2px solid var(--ink);padding:6px 9px;background:#dce9ff;font-size:11px;font-weight:1000}.trivia-counter{font-weight:1000;font-variant-numeric:tabular-nums}.trivia-timer-track{height:15px;border:2px solid var(--ink);background:#eee;margin:14px 0 18px;overflow:hidden}.trivia-timer-fill{height:100%;width:100%;background:var(--mint);transition:width .1s linear}.trivia-timer-fill.urgent{background:var(--coral)}
+.trivia-question{font-size:clamp(22px,4vw,34px);line-height:1.15;letter-spacing:-.7px;margin:8px 0 20px;font-weight:1000}.trivia-answers{display:grid;grid-template-columns:1fr 1fr;gap:12px}.trivia-answer{display:flex;align-items:center;text-align:left;gap:12px;min-height:74px;padding:13px;font-size:clamp(14px,2vw,17px);line-height:1.25;background:#fff}.trivia-answer .letter{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;background:var(--yellow);border:2px solid var(--ink);font-weight:1000}.trivia-answer.correct{background:var(--mint)!important}.trivia-answer.wrong{background:var(--coral)!important;color:#18181b}.trivia-answer:disabled{cursor:default;opacity:1;transform:none}.trivia-answer.eliminated{visibility:hidden;pointer-events:none}
+.trivia-tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.trivia-tools button{flex:1;min-width:170px}.trivia-tools button:nth-child(1){background:#ffd9d9}.trivia-tools button:nth-child(2){background:#dce9ff}.trivia-tools button:nth-child(3){background:#d9f8ed}.trivia-tools button:disabled{opacity:.4;cursor:not-allowed;transform:none}.trivia-feedback{min-height:28px;margin:13px 0 0;font-weight:1000;font-size:15px}.trivia-footer-note{font-size:11px;font-weight:800;color:#555;margin-top:8px}
+#triviaEndModal{display:none;position:fixed;inset:0;z-index:100;background:rgba(24,24,27,.78);place-items:center;padding:18px}.trivia-result-card{width:min(540px,100%);background:var(--paper);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:clamp(20px,4vw,32px);text-align:center}.trivia-result-card h2{font-size:clamp(26px,5vw,38px);margin:5px 0}.trivia-result-score{font-size:clamp(42px,8vw,64px);font-weight:1000;letter-spacing:-3px;color:#18181b}.trivia-result-rank{display:inline-block;background:var(--yellow);border:2.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:9px 14px;font-weight:1000;margin:8px}.trivia-result-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}.trivia-result-stats div{background:#fff;border:2px solid var(--ink);padding:10px 5px}.trivia-result-stats span{display:block;font-size:10px;font-weight:1000;color:#555}.trivia-result-stats strong{font-size:22px;font-weight:1000}.trivia-result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.trivia-result-actions button{flex:1;min-width:160px}.trivia-result-actions button:first-child{background:var(--coral);color:#fff}
+.trivia-hacker-highlight{outline:3px solid rgba(6,214,160,.65);background:#e4fff5!important}
+@media(max-width:720px){.trivia-setup{grid-template-columns:1fr}.trivia-hud{grid-template-columns:repeat(2,1fr)}.trivia-answers{grid-template-columns:1fr}.trivia-answer{min-height:62px}.trivia-result-stats{grid-template-columns:1fr 1fr 1fr}}
+
+
+/* TRIVIA EXPRÉS: contraste fijo en selectores y controles de modo */
+.trivia-setup-controls label{color:#18181B !important}
+.trivia-setup-controls select,.trivia-setup-controls select:focus,.trivia-setup-controls select:active{color:#18181B !important;background-color:#FFFFFF !important;border-color:#18181B}
+.trivia-setup-controls select option{color:#18181B !important;background-color:#FFFFFF !important}
+.trivia-setup-controls select option:checked{color:#18181B !important;background-color:#FFD166 !important}
+.trivia-setup-controls button{color:#18181B !important;background-color:#FFD166}
+.trivia-setup-controls button.active,.trivia-setup-controls button.selected,.trivia-setup-controls button[aria-pressed="true"]{color:#FFFFFF !important;background-color:#3A86FF !important}
+.trivia-setup-controls button:focus-visible,.trivia-setup-controls select:focus-visible{outline:3px solid #18181B;outline-offset:2px}
+
+
+/* PIXELBOX — CONTRASTE GLOBAL PARA SELECTORES Y BOTONES DE SELECCIÓN EN TODOS LOS JUEGOS */
+select,
+select:focus,
+select:active,
+select:hover,
+select option,
+select optgroup,
+option {
+  background-color: #FFFFFF !important;
+  color: #18181B !important;
+}
+
+/* Controles destinados a elegir modos, opciones o dificultades */
+.mode-row button,
+.mode-selector button,
+.mode-options button,
+.mode-buttons button,
+.mode-choice button,
+.mode-choices button,
+.difficulty-row button,
+.difficulty-options button,
+.difficulty-selector button,
+.option-row button,
+.option-selector button,
+.option-options button,
+.choice-row button,
+.choice-options button,
+[class*="mode-"] button,
+[class*="-mode"] button,
+[class*="difficulty"] button,
+[class*="option"] button,
+[class*="choice"] button,
+.trivia-setup-controls button {
+  background-color: #FFFFFF !important;
+  color: #18181B !important;
+}
+
+/* Estado activo/seleccionado: amarillo con texto negro */
+.mode-row button.active,
+.mode-row button.selected,
+.mode-selector button.active,
+.mode-selector button.selected,
+.mode-options button.active,
+.mode-options button.selected,
+.mode-buttons button.active,
+.mode-buttons button.selected,
+.mode-choice button.active,
+.mode-choice button.selected,
+.mode-choices button.active,
+.mode-choices button.selected,
+.difficulty-row button.active,
+.difficulty-row button.selected,
+.difficulty-options button.active,
+.difficulty-options button.selected,
+.difficulty-selector button.active,
+.difficulty-selector button.selected,
+.option-row button.active,
+.option-row button.selected,
+.option-selector button.active,
+.option-selector button.selected,
+.option-options button.active,
+.option-options button.selected,
+.choice-row button.active,
+.choice-row button.selected,
+.choice-options button.active,
+.choice-options button.selected,
+[class*="mode-"] button.active,
+[class*="mode-"] button.selected,
+[class*="-mode"] button.active,
+[class*="-mode"] button.selected,
+[class*="difficulty"] button.active,
+[class*="difficulty"] button.selected,
+[class*="option"] button.active,
+[class*="option"] button.selected,
+[class*="choice"] button.active,
+[class*="choice"] button.selected,
+.trivia-setup-controls button.active,
+.trivia-setup-controls button.selected,
+.trivia-setup-controls button[aria-pressed="true"] {
+  background-color: #FFD166 !important;
+  color: #18181B !important;
+}
+
+/* Contraste global al seleccionar texto con el cursor */
+::selection {
+  background: #FFD166;
+  color: #18181B;
+}
+
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar">
+ <div class="brand-lockup"><div class="logo" id="logoHome" role="button" tabindex="0" aria-label="Ir a Inicio">PIXELBOX</div><span id="secretBadge" class="secret-badge" aria-label="Privilegio secreto desbloqueado" title="Privilegio secreto desbloqueado">🇵🇪 ★</span></div>
+ <nav class="nav-links" aria-label="Navegación principal">
+  <button class="nav-link active" data-view="home">Inicio</button>
+  <button class="nav-link" data-view="games">Juegos</button>
+  <button class="nav-link" data-view="community">Comunidad</button>
+ </nav>
+</header>
+<main id="homeView" class="page">
+ <section class="home-hero">
+  <div class="eyebrow">TU NUEVO UNIVERSO ARCADE · TEMPORADA 01</div>
+  <h1>BIENVENIDO A<br>PIXELBOX<span style="color:var(--yellow)">.</span></h1>
+  <p>Descubre mundos originales, desafía tu ingenio y encuentra tu próximo juego favorito. Ocho experiencias empiezan aquí: seis ya están listas para jugar y dos están en desarrollo.</p>
+  <button class="hero-cta" id="exploreGames">Explorar Galería de Juegos →</button>
+ </section>
+ <div class="section-heading"><div><div class="eyebrow">PARA EMPEZAR</div><h2>Juego Destacado</h2></div><span class="available-tag">¡YA DISPONIBLE!</span></div>
+ <section class="featured">
+  <div class="featured-art" aria-hidden="true">♟</div>
+  <div class="featured-copy"><span class="category">ESTRATEGIA · JUEGO DESTACADO</span><h3>AJEDREZ RELÁMPAGO</h3><p>Enfréntate al bot Magnus Carlsen en tres niveles de dificultad o reta a otra persona en el mismo dispositivo. Elige tu reloj, prepara tu estrategia y juega.</p><button class="hero-cta" id="featuredPlay">▶ Jugar ahora</button></div>
+ </section>
+ <section class="summary-strip">
+  <div><h3>El universo PIXELBOX está creciendo</h3><p>Seis títulos disponibles y dos mundos en preparación.</p></div>
+  <div class="summary-numbers">6 juegos disponibles / 2 en desarrollo</div>
+  <button id="homeAllGames">Ver todos los títulos →</button>
+ </section>
+</main>
+<main id="catalog" class="page" hidden>
+ <section class="gallery-intro"><div class="eyebrow">DESCUBRE TU PRÓXIMA AVENTURA</div><h1>GALERÍA DE JUEGOS</h1><p>Explora distintos géneros, encuentra nuevas ideas y elige a qué mundo quieres entrar. ¿Estrategia, acción, aventura o puzles?</p></section>
+ <div class="gallery-tools"><label>CATEGORÍAS:</label><input id="search" class="search" type="search" placeholder="Buscar por nombre..." aria-label="Buscar juegos por nombre"></div>
+ <nav class="filters" id="filters" aria-label="Filtros de juegos"></nav>
+ <div class="section-heading"><div><div class="eyebrow">CATÁLOGO PIXELBOX</div><h2>Todos los Juegos</h2></div><span class="category">8 TÍTULOS</span></div>
+ <section class="grid" id="gameGrid"></section>
+ <footer class="gallery-footer"><button id="backHome">← Volver al menú principal</button><p>Próximamente más juegos...</p></footer>
+</main>
+<main id="communityView" class="page" hidden>
+ <section class="community-intro"><div class="eyebrow">PIXELBOX · CONECTA Y PARTICIPA</div><h1>COMUNIDAD</h1><p>Este portal también lo construyen sus jugadores. Sigue las novedades del desarrollo y vota qué juego te gustaría ver terminado primero.</p></section>
+ <div class="section-heading"><div><div class="eyebrow">LO QUE ESTÁ PASANDO</div><h2>Tablón de Novedades</h2></div></div>
+ <section class="news-grid">
+  <article class="news-card coral"><div class="news-date">LANZAMIENTO · VERSIÓN 1.0</div><h3>Lanzamiento v1.0: Ajedrez Relámpago con Bot Magnus Carlsen</h3><p>¡El primer juego de PIXELBOX ya está disponible! Puedes enfrentarte a Magnus en tres niveles o jugar una partida local con otra persona.</p></article>
+  <article class="news-card yellow"><div class="news-date">PRÓXIMO OBJETIVO</div><h3>Chef Caos: el siguiente gran reto</h3><p>Estamos preparando una experiencia de simulación frenética. Tu voto ayudará a decidir si será el próximo título en llegar al portal.</p></article>
+ </section>
+ <section class="poll">
+  <div class="eyebrow">TU OPINIÓN CUENTA</div><h2>¿Qué juego programamos primero?</h2><p>Elige uno de los tres títulos que siguen en desarrollo. Los porcentajes se actualizan al votar y quedan guardados en este navegador.</p>
+  <div class="poll-options" id="pollOptions"></div>
+  <p class="poll-note" id="pollNote" aria-live="polite">Todavía no has votado. ¡Tu elección cuenta!</p>
+ </section>
+</main>
+<section id="gameView" style="display:none" hidden>
+ <div class="game-head"><button class="back" id="backCatalog">← Volver a PIXELBOX</button><h1 class="game-title">♟ AJEDREZ RELÁMPAGO</h1></div>
+ <div class="layout">
+  <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="Tablero de ajedrez"></div></div>
+  <div class="side">
+   <div class="panel"><h3>Modo de juego</h3><div class="mode-row"><button id="vsBot" class="active">🤖 Contra Magnus</button><button id="localMode">👥 En persona</button></div>
+    <div class="settings" style="margin-top:12px"><label>Rival / nivel<select id="level"><option value="1">Nivel 1 · Aleatorio</option><option value="2">Nivel 2 · Táctico</option><option value="3">Nivel 3 · Alfa-Beta</option></select></label><label>Reloj<select id="timeControl"><option value="3">3 minutos</option><option value="5" selected>5 minutos</option><option value="10">10 minutos</option><option value="0">Sin reloj</option></select></label></div><button id="startMatch" class="start-match">▶ Empezar Partida</button>
+   </div>
+   <div class="panel"><h3>Reloj relámpago</h3><div class="clock-row"><div><div class="category">BLANCAS</div><div id="whiteClock" class="clock">05:00</div></div><div><div class="category">NEGRAS</div><div id="blackClock" class="clock">05:00</div></div></div><p id="statusText" style="margin:12px 0 0">Blancas mueven. Selecciona una pieza.</p></div>
+   <div class="panel"><h3>Magnus Carlsen</h3><div id="magnus"><div class="avatar">♚</div><div class="quote"><b id="quoteTitle">Magnus está listo</b><span id="quoteText">«Cada movimiento cuenta. ¡Que comience la partida!»</span></div></div></div>
+   <div class="panel"><h3>Controles</h3><div class="action-row"><button id="newGame">↻ Nueva partida</button><button id="undo">↶ Deshacer</button><button id="resign">Abandonar</button></div></div>
+   <div class="panel"><h3>Historial de movimientos</h3><div id="history" class="history">Todavía no hay movimientos.</div></div>
+  </div>
+ </div>
+</section>
+
+<main id="chefView" hidden>
+ <div class="chef-head">
+  <div><button class="back" id="chefBack">← Volver a PIXELBOX</button></div>
+  <div style="text-align:right"><div class="eyebrow">PIXELBOX · SIMULACIÓN</div><h1 class="chef-title">🍳 CHEF CAOS</h1><p class="chef-subtitle">¡Prepara, arma y entrega antes de que se acabe el turno!</p></div>
+ </div>
+ <section class="chef-panel chef-setup" id="chefSetup">
+  <div><div class="eyebrow">PREPARA LA COCINA</div><h2 style="margin:5px 0">¿Listo para el servicio?</h2><p>El turno dura 5 minutos (300 segundos). El reloj empieza únicamente cuando pulses el botón.</p></div>
+  <div class="chef-setup-controls"><label>DIFICULTAD<select id="chefDifficulty"><option value="calm">Turno Tranquilo</option><option value="rush">Hora Punta</option><option value="chaos">Caos Total</option></select></label><button class="chef-start" id="chefStart">▶ Empezar Turno</button></div>
+ </section>
+ <section class="chef-hud">
+  <div class="chef-stat time"><span>TIEMPO RESTANTE</span><strong id="chefTime">05:00</strong></div>
+  <div class="chef-stat"><span>PUNTUACIÓN</span><strong id="chefScore">0000</strong></div>
+  <div class="chef-stat"><span>PEDIDOS COMPLETADOS</span><strong id="chefCompleted">0</strong></div>
+ </section>
+ <section class="chef-panel"><div class="section-heading" style="margin:0 0 12px"><div><div class="eyebrow">COMANDAS EN ESPERA</div><h2 style="margin:4px 0">Tickets activos <small style="font-size:12px">(máximo 3)</small></h2></div><span class="category" id="chefCombo">COMBO ×0</span></div><div class="chef-tickets" id="chefTickets"></div></section>
+ <section class="chef-panel"><div class="eyebrow">DESPENSA</div><h2 style="margin:5px 0 12px">Toma ingredientes</h2><div class="chef-pantry" id="chefPantry">
+  <button data-ingredient="bread"><span>🍞</span>Pan</button><button data-ingredient="rawMeat"><span>🥩</span>Carne Cruda</button><button data-ingredient="cheese"><span>🧀</span>Queso</button><button data-ingredient="lettuce"><span>🥬</span>Lechuga</button><button data-ingredient="tomato"><span>🍅</span>Tomate</button>
+ </div></section>
+ <section class="chef-hand-plate">
+  <div class="chef-hand"><div class="eyebrow">MANO DEL CHEF</div><div class="big" id="chefHand">✋ Vacía</div><p id="chefHandHint">Toma un ingrediente de la despensa.</p></div>
+  <div class="chef-plate"><div class="eyebrow">PLATO EN ARMADO</div><div class="big" id="chefPlate">🍽️ Vacío</div><p id="chefPlateHint">Coloca aquí los ingredientes preparados.</p></div>
+ </section>
+ <section class="chef-stations" style="margin-top:14px">
+  <article class="chef-station"><h3>🔥 Sartén / Estufa</h3><p>Coloca carne cruda. Lista en 3 segundos; si supera 7 segundos, se quema.</p><div class="big" id="chefPanDisplay" style="font-size:25px">🍳 Vacía</div><div class="chef-progress"><i id="chefCookBar"></i></div><small id="chefPanStatus">Esperando carne cruda</small><button class="station-action" id="chefPanAction">Usar sartén / recoger</button></article>
+  <article class="chef-station"><h3>🔪 Tabla de Picar</h3><p>Coloca lechuga o tomate y realiza 3 clics rápidos para prepararlos.</p><div class="big" id="chefChopDisplay" style="font-size:25px">🔪 Lista</div><div class="chef-progress"><i id="chefChopBar"></i></div><small id="chefChopStatus">0 / 3 cortes</small><button class="station-action" id="chefChopAction">Picar / continuar</button></article>
+  <article class="chef-station"><h3>🍽️ Estación de Armado</h3><p>Deposita ingredientes en el plato. El contenido debe coincidir exactamente con una comanda.</p><div class="big" id="chefAssembleDisplay" style="font-size:25px">Plato listo</div><button class="station-action" id="chefAssemble">➕ Añadir a plato</button><button id="chefClearPlate">Vaciar plato</button></article>
+ </section>
+ <section class="chef-actions">
+  <button class="chef-trash" id="chefTrash">🗑️ Basurero · Tirar lo que llevo</button>
+  <button class="chef-deliver" id="chefDeliver">🔔 Entregar Pedido</button>
+ </section>
+ <div class="chef-feedback" id="chefFeedback" aria-live="polite">¡La cocina está preparada! Elige una dificultad y empieza el turno.</div>
+</main>
+<div id="chefEndModal"><div class="chef-end-modal"><div class="eyebrow">FIN DEL SERVICIO</div><h2>¡Turno terminado!</h2><p>La cocina sobrevivió al caos.</p><div class="chef-final-score" id="chefFinalScore">0 PTS</div><p id="chefFinalStats">0 pedidos completados</p><div class="chef-end-actions"><button id="chefReplay">↻ Volver a Jugar</button><button id="chefEndGames">← Volver a PIXELBOX</button></div></div></div>
+
+
+<main id="pianoView" hidden>
+ <div class="piano-head"><button class="back" id="pianoBack">← Volver a PIXELBOX</button><h1 class="piano-title"><span id="pianoTrackTitle">🎹 PIANO RUSH · PISTA NUEVA</span></h1></div>
+ <section class="piano-setup" id="pianoSetup">
+  <div><div class="eyebrow">PIXELBOX · ACCIÓN / RITMO</div><h2>¡Sigue la melodía!</h2><p>Golpea las notas cuando lleguen a la zona de impacto. Usa D, F, J, K o las flechas, o toca las teclas de abajo.</p></div>
+  <div class="piano-options"><label>ESTILO MUSICAL<select id="pianoSong"><option value="random">🎲 Aleatorio Total</option><option value="major">Pop / Alegre (Escala Mayor)</option><option value="minor">Épico / Misterioso (Escala Menor)</option><option value="arcade">Arcade Electrónico (Pentatónica rápida)</option></select></label><label>VELOCIDAD<select id="pianoSpeed"><option value="1">Normal</option><option value="1.25">Rápido</option><option value="1.55">Extremo</option></select></label><button class="piano-start" id="pianoStart">▶ Empezar Canción</button></div>
+ </section>
+ <section class="piano-hud"><div class="piano-stat"><span>PUNTUACIÓN</span><strong id="pianoScore">000000</strong></div><div class="piano-stat"><span>COMBO / RACHA</span><strong id="pianoCombo">×0</strong></div><div class="piano-stat"><span>RACHA MÁXIMA</span><strong id="pianoMaxCombo">0</strong></div><div class="piano-stat"><span>ENERGÍA</span><strong id="pianoLives" class="piano-hearts">♥♥♥♥♥</strong></div></section>
+ <div class="piano-progress"><i id="pianoProgress"></i></div>
+ <div class="piano-stage" id="pianoStage"><div class="piano-lanes" id="pianoLanes"><div class="piano-lane" data-lane="0"></div><div class="piano-lane" data-lane="1"></div><div class="piano-lane" data-lane="2"></div><div class="piano-lane" data-lane="3"></div></div><div class="piano-hitline"></div><div class="piano-countdown" id="pianoCountdown">3</div></div>
+ <div class="piano-keys"><button class="piano-key" data-piano-lane="0">D<small>←</small></button><button class="piano-key" data-piano-lane="1">F<small>↓</small></button><button class="piano-key" data-piano-lane="2">J<small>↑</small></button><button class="piano-key" data-piano-lane="3">K<small>→</small></button></div>
+</main>
+<div id="pianoEndModal"><div class="piano-end-card"><div class="eyebrow">PIANO RUSH · RESULTADO</div><h2 id="pianoEndTitle">¡Canción completada!</h2><p>Tu actuación final</p><div class="piano-final-score" id="pianoFinalScore">0 PTS</div><p id="pianoFinalStats">Precisión: 0% · Racha máxima: 0</p><div class="piano-end-actions"><button id="pianoRetry">↻ Reintentar</button><button id="pianoEndBack">← Volver a PIXELBOX</button></div></div></div>
+
+
+<main id="bunkerView" hidden>
+ <div class="bk-head"><button class="bk-back" id="bkBack">← Volver a PIXELBOX</button><div><div class="bk-kicker">PIXELBOX · PUZLES / ESCAPE ROOM</div><h1>🧩 ESCAPE DEL BÚNKER</h1></div><div class="bk-oxygen"><span>OXÍGENO RESTANTE</span><strong id="bkClock">08:00</strong></div></div>
+ <section class="bk-setup bk-panel" id="bkSetup"><div><div class="bk-kicker">PROTOCOLO DE EVACUACIÓN · 8 SISTEMAS</div><h2>La base está sellada.</h2><p>Resuelve los ocho sistemas de seguridad para liberar la compuerta. Cada partida genera nuevos códigos, patrones, objetivos y secuencias. El oxígeno no empieza a consumirse hasta pulsar el botón.</p></div><div class="bk-difficulty"><label for="bkDifficulty">SELECCIONA DIFICULTAD</label><select id="bkDifficulty"><option value="480">Recluta — 8:00 min</option><option value="360">Superviviente — 6:00 min</option><option value="270">Experto — 4:30 min</option></select><button id="bkStart">▶ Empezar Escape</button></div></section>
+ <section id="bkPlay" hidden>
+  <div class="bk-hud"><div><span>PROGRESO DE MISIÓN</span><strong id="bkProgress">0/8 Resueltos</strong></div><div><span>PUNTUACIÓN</span><strong id="bkScore">0000</strong></div><div><span>ESTADO DEL BÚNKER</span><strong id="bkStatus">PROTOCOLO EN CURSO</strong></div></div>
+  <div class="bk-panel bk-room"><div class="bk-room-top"><div><div class="bk-kicker">SECTOR SUBTERRÁNEO 07</div><h2>Panel central de estaciones</h2></div><span class="bk-warning">⚠ OXÍGENO LIMITADO</span></div>
+   <div class="bk-scene"><div class="bk-pipes"></div><div class="bk-zone-grid" id="bkStations"></div><div class="bk-room-foot">SELECCIONA UN CANDADO PARA ABRIR SU MINIJUEGO</div></div>
+   <div class="bk-console bk-panel" id="bkPuzzlePanel"><div class="bk-console-head"><b>TERMINAL DE INTERACCIÓN</b><span id="bkPuzzleTag">EN ESPERA</span></div><div id="bkPuzzleBody">Inicia el protocolo y selecciona cualquiera de las estaciones 1 a 7. La compuerta final se habilita al resolverlas.</div></div>
+  </section>
+  <section class="bk-inventory bk-panel"><div class="bk-inventory-head"><div><div class="bk-kicker">REGISTRO DE MISIÓN</div><h3>Bitácora y asistencia</h3></div><small id="bkHintStatus">La pista resta 20 segundos</small></div><div id="bkClueLog" class="bk-clues-log">Sin pistas solicitadas.</div><button id="bkHint">💡 Pista (-20s)</button></section>
+ </section>
+</main>
+<div id="bkEndModal"><div class="bk-end-card"><div class="bk-kicker">PIXELBOX · INFORME DE MISIÓN</div><h2 id="bkEndTitle">¡ESCAPE COMPLETADO!</h2><p id="bkEndText">Has conseguido salir del búnker.</p><div class="bk-final-stats"><div><span>TIEMPO RESTANTE</span><strong id="bkFinalTime">00:00</strong></div><div><span>PUNTUACIÓN FINAL</span><strong id="bkFinalScore">0000</strong></div></div><div class="bk-end-actions"><button id="bkRetry">↻ Volver a Jugar</button><button id="bkEndBack">← Volver a PIXELBOX</button></div></div></div>
+
+<main id="lastTurnView" hidden>
+ <div class="last-turn-head">
+  <button class="last-turn-back" id="ltBack">← Volver a PIXELBOX</button>
+  <div style="text-align:right"><div class="eyebrow" style="color:#9fb0c8">PIXELBOX · ESTRATEGIA / SUPERVIVENCIA</div><h1 class="last-turn-title">♜ EL ÚLTIMO TURNO</h1></div>
+ </div>
+ <section class="lt-panel lt-setup" id="ltSetup">
+  <div><div class="eyebrow" style="color:#06D6A0">CENTRAL DE SEGURIDAD · 00:00 — 06:00</div><h2 style="margin:6px 0;color:#f8fafc">Tu guardia comienza esta noche.</h2><p>Vigila las cámaras, administra la batería y controla ambas puertas. Cada hora dura aproximadamente 25 segundos. No dejes que las entidades entren a la oficina.</p></div>
+  <div><label for="ltDifficulty" style="display:block;font-size:11px;font-weight:1000;color:#06D6A0;margin-bottom:6px">SELECCIONA DIFICULTAD</label><select id="ltDifficulty"><option value="1">Noche 1 — Tranquila</option><option value="2">Noche 2 — Inquieta</option><option value="3">Noche 3 — Pesadilla</option></select><button class="lt-start" id="ltStart">▶ Empezar Guardia</button></div>
+ </section>
+ <section id="ltGame" hidden>
+  <div class="lt-hud">
+   <div class="lt-metric"><span>HORA DE GUARDIA</span><strong id="ltClock">12:00 AM</strong></div>
+   <div class="lt-metric"><span>BATERÍA</span><strong id="ltBattery">100%</strong><div class="lt-battery-wrap"><i id="ltBatteryBar"></i></div></div>
+   <div class="lt-metric"><span>CONSUMO ACTUAL</span><strong id="ltDrainLabel">▮</strong><div class="lt-consumption" id="ltDrainBars"><i class="on"></i><i></i><i></i><i></i></div></div>
+  </div>
+  <section class="lt-office">
+   <article class="lt-panel lt-door">
+    <h3>◀ PUERTA IZQUIERDA</h3><div class="lt-door-window" id="ltLeftWindow"><span class="lt-silhouette">♟</span><small id="ltLeftLabel">PASILLO IZQUIERDO</small></div>
+    <button id="ltLeftDoor">🔓 CERRAR PUERTA</button><button class="lt-light" id="ltLeftLight">💡 LUZ PASILLO: APAGADA</button>
+   </article>
+   <div class="lt-center-office">
+    <div class="lt-desk"><div><div class="desk-icon">🖥️</div><strong>OFICINA DE SEGURIDAD</strong><div class="lt-muted" id="ltOfficeStatus">Sistemas en línea · Mantén la calma</div></div></div>
+    <div class="lt-monitor"><h3>📹 MONITOR DE CÁMARAS</h3><div class="lt-muted">Selecciona una cámara para rastrear las entidades.</div><button id="ltCameraToggle">📹 Abrir Cámaras</button>
+     <div class="lt-cams" id="ltCameras">
+      <button class="lt-cam active" data-cam="0"><b>CAM 1</b>Escenario Principal <span id="ltCam0">—</span></button>
+      <button class="lt-cam" data-cam="1"><b>CAM 2</b>Comedor <span id="ltCam1">—</span></button>
+      <button class="lt-cam" data-cam="2"><b>CAM 3</b>Almacén <span id="ltCam2">—</span></button>
+      <button class="lt-cam" data-cam="3"><b>CAM 4</b>Pasillo Izquierdo <span id="ltCam3">—</span></button>
+      <button class="lt-cam" data-cam="4"><b>CAM 5</b>Pasillo Derecho <span id="ltCam4">—</span></button>
+      <div class="lt-camera-feed" id="ltCameraFeed">[ FEED EN ESPERA ]<br>Señal estable. Ninguna cámara seleccionada.</div>
+     </div>
+     <button class="lt-decoy" id="ltDecoy" disabled>🔊 Señuelo de Audio · 10s</button>
+    </div>
+    <div class="lt-alert" id="ltAlert" aria-live="polite">SISTEMA: Todo tranquilo. Escucha con atención.</div>
+   </div>
+   <article class="lt-panel lt-door">
+    <h3>PUERTA DERECHA ▶</h3><div class="lt-door-window" id="ltRightWindow"><span class="lt-silhouette">♟</span><small id="ltRightLabel">PASILLO DERECHO</small></div>
+    <button id="ltRightDoor">🔓 CERRAR PUERTA</button><button class="lt-light" id="ltRightLight">💡 LUZ PASILLO: APAGADA</button>
+   </article>
+  </section>
+ </section>
+</main>
+<div id="ltEndModal"><div class="lt-end-card"><div class="eyebrow" style="color:#9fb0c8">EL ÚLTIMO TURNO · INFORME</div><h2 id="ltEndTitle">¡6:00 AM!</h2><p id="ltEndText">Has sobrevivido a la guardia.</p><div class="lt-end-actions"><button id="ltRetry">↻ Reintentar Noche</button><button id="ltEndBack">← Volver a PIXELBOX</button></div></div></div>
+
+
+<main id="triviaView" hidden>
+ <div class="trivia-head"><button class="back" id="triviaBack">← Volver a PIXELBOX</button><div style="text-align:right"><div class="eyebrow">PIXELBOX · PUZLES / CONCURSO</div><h1 class="trivia-title">🧠 TRIVIA EXPRÉS</h1></div></div>
+ <section class="trivia-setup" id="triviaSetup">
+  <div><div class="eyebrow">¡PON A PRUEBA TUS CONOCIMIENTOS!</div><h2>¿Preparado para el desafío?</h2><p>Responde antes de que se agoten los 15 segundos. Cada acierto suma puntos; encadena respuestas para activar multiplicadores. Los comodines se usan una sola vez por partida.</p></div>
+  <div class="trivia-setup-controls">
+   <label>CATEGORÍA<select id="triviaCategory"><option value="all">Mezcla Total (Todas)</option><option value="tech">Videojuegos y Tecnología</option><option value="geo">Geografía e Historia</option><option value="science">Ciencia y Cultura General</option></select></label>
+   <label>CANTIDAD DE PREGUNTAS<select id="triviaCount"><option value="10">10 Preguntas</option><option value="15">15 Preguntas</option><option value="30">30 Preguntas</option><option value="50">50 Preguntas</option><option value="100">100 Preguntas</option></select></label>
+   <button class="trivia-start" id="triviaStart">▶ Empezar Trivia</button>
+  </div>
+ </section>
+ <section id="triviaGame" hidden>
+  <div class="trivia-hud"><div class="trivia-stat score"><span>PUNTUACIÓN</span><strong id="triviaScore">0</strong></div><div class="trivia-stat streak"><span>🔥 RACHA</span><strong id="triviaStreak">0</strong></div><div class="trivia-stat multiplier"><span>MULTIPLICADOR</span><strong id="triviaMultiplier">x1</strong></div><div class="trivia-stat"><span>ACIERTOS</span><strong id="triviaCorrect">0</strong></div></div>
+  <article class="trivia-question-card"><div class="trivia-question-top"><span class="trivia-chip" id="triviaCategoryLabel">CATEGORÍA</span><strong class="trivia-counter" id="triviaCounter">1/10</strong></div><div class="trivia-timer-track"><div class="trivia-timer-fill" id="triviaTimerFill"></div></div><div class="trivia-question" id="triviaQuestion">Pregunta...</div><div class="trivia-answers" id="triviaAnswers"></div><div class="trivia-feedback" id="triviaFeedback" aria-live="polite"></div><div class="trivia-tools"><button id="trivia5050">✂️ 50/50</button><button id="triviaFreeze">❄️ Congelar Tiempo</button><button id="triviaSkip">⏭️ Saltar Pregunta</button></div><div class="trivia-footer-note">15 segundos por pregunta · Los comodines no se recargan durante la partida.</div></article>
+ </section>
+</main>
+<div id="triviaEndModal" role="dialog" aria-modal="true" aria-labelledby="triviaEndTitle"><div class="trivia-result-card"><div class="eyebrow">PIXELBOX · RESULTADOS FINALES</div><h2 id="triviaEndTitle">¡RONDA COMPLETADA!</h2><div class="trivia-result-score" id="triviaFinalScore">0 PTS</div><div class="trivia-result-rank" id="triviaRank">Novato Curioso</div><div class="trivia-result-stats"><div><span>ACIERTOS</span><strong id="triviaFinalCorrect">0</strong></div><div><span>FALLOS</span><strong id="triviaFinalWrong">0</strong></div><div><span>MEJOR RACHA</span><strong id="triviaBestStreak">0</strong></div></div><div class="trivia-result-actions"><button id="triviaAgain">↻ Jugar Otra Vez</button><button id="triviaEndBack">← Volver a PIXELBOX</button></div></div></div>
+
+<div id="noticeModal"><div class="modal"><h2>Partida terminada</h2><p>La partida ha terminado.</p><button id="closeNotice">Cerrar</button></div></div>
+<div id="devModal" role="dialog" aria-modal="true" aria-labelledby="devModalTitle"><div class="modal"><h2 id="devModalTitle">Juego en desarrollo</h2><p>🚧 Juego aún no disponible — En desarrollo (Próximamente)</p><button id="closeDevModal" type="button">Cerrar</button></div></div>
+<div id="promotionModal"><div class="modal"><h2>Coronación</h2><p>Elige la pieza para tu peón.</p><div class="promos" id="promoChoices"></div></div></div>
+<div id="hackerModal" class="hacker-overlay" role="dialog" aria-modal="true" aria-labelledby="hackerTitle" aria-hidden="true">
+ <section class="hacker-terminal">
+  <div class="hacker-top"><span class="hacker-lights"><i></i><i></i><i></i></span><strong id="hackerTitle">💻 MODO HACKER DESBLOQUEADO</strong><button type="button" id="hackerClose">Cerrar Terminal ✕</button></div>
+  <div class="hacker-content">
+   <div class="hacker-welcome">&gt; PIXELBOX.SECURE.SHELL<br>&gt; Acceso de administrador concedido.<br>&gt; Selecciona tus privilegios:</div>
+   <div class="hacker-switch"><div><b>INTERRUPTOR 1 — TIEMPO INFINITO</b><small>CHEF CAOS · El reloj se detiene en ∞</small></div><label class="hacker-toggle"><input type="checkbox" id="hackInfiniteChef"><span></span></label></div>
+   <div class="hacker-switch"><div><b>INTERRUPTOR 2 — VIDAS INFINITAS</b><small>PIANO RUSH · No pierdes corazones al fallar</small></div><label class="hacker-toggle"><input type="checkbox" id="hackInfinitePiano"><span></span></label></div>
+   <div class="hacker-switch"><div><b>INTERRUPTOR 3 — BATERÍA INFINITA</b><small>EL ÚLTIMO TURNO · La energía se mantiene al 100%</small></div><label class="hacker-toggle"><input type="checkbox" id="hackInfiniteLastTurn"><span></span></label></div>
+   <div class="hacker-switch"><div><b>INTERRUPTOR 4 — TIEMPO INFINITO EN ESCAPE DEL BÚNKER</b><small>OXÍGENO · El reloj no baja mientras esté activado</small></div><label class="hacker-toggle"><input type="checkbox" id="hackInfiniteBunker"><span></span></label></div>
+   <div class="hacker-switch"><div><b>INTERRUPTOR 5 — RESPUESTAS CORRECTAS MARCADAS EN TRIVIA EXPRÉS</b><small>TRIVIA EXPRÉS · Resalta sutilmente la opción correcta</small></div><label class="hacker-toggle"><input type="checkbox" id="hackTriviaAnswers"><span></span></label></div>
+   <div class="hacker-code"><label for="hackerSecretInput">&gt; CÓDIGO SECRETO:</label><div class="hacker-code-row"><input id="hackerSecretInput" type="text" autocomplete="off" spellcheck="false" placeholder="Escribe el código..."/><button type="button" id="hackerRunCode">EJECUTAR CÓDIGO</button></div><p id="hackerCodeMessage" aria-live="polite">Esperando entrada...</p></div>
+  </div>
+ </section>
+</div>
+<script>
+"use strict";
+/* PIXELBOX: catálogo */
+const games=[
+ {name:"AJEDREZ RELÁMPAGO",cat:"Estrategia",status:"¡JUGABLE!",icon:"♟",color:"#FFD166",desc:"Duelo de ingenio contra Magnus o frente a frente."},
+ {name:"CHEF CAOS",cat:"Simulación",status:"¡LISTO PARA JUGAR!",icon:"🍳",color:"#FFB4A2",desc:"Cocina a toda velocidad y sobrevive al servicio."},
+ {name:"SOMBRAS EN LA NIEBLA",cat:"Aventura",status:"EN DESARROLLO",icon:"🌫️",color:"#B8C0FF",desc:"Explora un mundo donde nada es lo que parece."},
+ {name:"EL ÚLTIMO TURNO",cat:"Estrategia",status:"¡LISTO PARA JUGAR!",icon:"♜",color:"#A0C4FF",desc:"Cada decisión puede cambiar el destino."},
+ {name:"MAGNATE DE ISLAS",cat:"Simulación",status:"EN DESARROLLO",icon:"🏝️",color:"#9BF6D0",desc:"Construye tu imperio en medio del océano."},
+ {name:"ESCAPE DEL BÚNKER",cat:"Puzles",status:"¡LISTO PARA JUGAR!",icon:"🔐",color:"#FFD6A5",desc:"Resuelve acertijos, recupera la energía y escapa antes de quedarte sin oxígeno."},
+ {name:"PIANO RUSH",cat:"Acción",status:"¡LISTO PARA JUGAR!",icon:"🎹",color:"#CAFFBF",desc:"Sigue el ritmo y no dejes caer ninguna nota."},
+ {name:"TRIVIA EXPRÉS",cat:"Puzles",status:"¡LISTO PARA JUGAR!",icon:"🧠",color:"#FFC6FF",desc:"Responde preguntas rápidas de cultura general, ciencia, videojuegos y geografía antes de que se agote el reloj."}
+];
+const categories=["Todas","Acción","Aventura","Estrategia","Simulación","Puzles"];
+let activeFilter="Todas";
+const grid=document.getElementById("gameGrid"),filters=document.getElementById("filters");
+function drawFilters(){filters.innerHTML="";categories.forEach(c=>{const b=document.createElement("button");b.className="filter"+(activeFilter===c?" active":"");b.textContent=c;b.onclick=()=>{activeFilter=c;drawFilters();drawCatalog()};filters.appendChild(b)})}
+function drawCatalog(){const q=document.getElementById("search").value.trim().toLowerCase();grid.innerHTML="";let shown=0;games.forEach((g,i)=>{if((activeFilter==="Todas"||g.cat===activeFilter)&&(!q||(g.name+" "+g.cat).toLowerCase().includes(q))){shown++;const card=document.createElement("article");card.className="game-card";card.innerHTML=`<div class="cover" style="background:${g.color}"><span>${g.icon}</span></div><div class="card-body"><div class="card-top"><span class="category">${g.cat}</span><span class="status ${(i===0||i===1||i===3||i===5||i===6||i===7)?"ready":""}">${g.status}</span></div><h2>${g.name}</h2><p>${g.desc}</p><button class="${(i===0||i===1||i===3||i===5||i===6||i===7)?"primary":""}">${(i===0||i===1||i===3||i===5||i===6||i===7)?"Jugar ahora →":"Jugar →"}</button></div>`;card.querySelector("button").onclick=()=>i===0?openGame():i===1?openChefGame():i===3?openLastTurnGame():i===5?openBunkerGame():i===6?openPianoGame():i===7?openTriviaGame():showDevModal(g.name);grid.appendChild(card)}});if(!shown)grid.innerHTML='<div class="empty">No encontramos juegos con esa búsqueda.</div>'}
+
+drawFilters();drawCatalog();document.getElementById("search").addEventListener("input",drawCatalog);
+/* Encuesta comunitaria: conteo persistente local y porcentajes visibles. */
+const pollGames=["SOMBRAS EN LA NIEBLA","MAGNATE DE ISLAS"];
+const pollKey="pixelbox-community-poll-v1";
+let pollVotes={};
+try{pollVotes=JSON.parse(localStorage.getItem(pollKey)||"{}")||{}}catch(e){pollVotes={}}
+let myVote=null;
+try{myVote=localStorage.getItem(pollKey+"-myvote")}catch(e){}
+function drawPoll(){
+ const total=pollGames.reduce((sum,name)=>sum+(Number(pollVotes[name])||0),0);
+ const wrap=document.getElementById("pollOptions");wrap.innerHTML="";
+ pollGames.forEach(name=>{
+  const count=Number(pollVotes[name])||0,pct=total?Math.round(count/total*100):0;
+  const b=document.createElement("button");b.className="poll-option"+(myVote===name?" selected":"");b.type="button";
+  b.innerHTML=`<span class="poll-option-top"><strong>${name}</strong><span>${pct}%</span></span><span class="poll-track"><span class="poll-fill" style="display:block;width:${pct}%"></span></span><span class="poll-result">${count} ${count===1?"voto":"votos"} · ${myVote===name?"Tu voto":"Votar"}</span>`;
+  b.addEventListener("click",()=>castVote(name));wrap.appendChild(b);
+ });
+ document.getElementById("pollNote").textContent=myVote?`Tu voto actual: ${myVote}. Puedes cambiarlo cuando quieras.`:"Todavía no has votado. ¡Tu elección cuenta!";
+}
+function castVote(name){
+ if(myVote===name)return;
+ if(myVote&&Number(pollVotes[myVote])>0)pollVotes[myVote]--;
+ pollVotes[name]=(Number(pollVotes[name])||0)+1;myVote=name;
+ try{localStorage.setItem(pollKey,JSON.stringify(pollVotes));localStorage.setItem(pollKey+"-myvote",myVote)}catch(e){}
+ drawPoll();
+}
+drawPoll();
+
+document.getElementById("closeNotice").onclick=()=>document.getElementById("noticeModal").style.display="none";
+function showDevModal(gameName){
+ const modal=document.getElementById("devModal");
+ document.getElementById("devModalTitle").textContent=gameName;
+ modal.style.display="grid";
+}
+document.getElementById("closeDevModal").onclick=()=>document.getElementById("devModal").style.display="none";
+document.getElementById("devModal").addEventListener("click",event=>{if(event.target.id==="devModal")event.currentTarget.style.display="none"});
+
+/* Motor de ajedrez nativo: generación pseudo-legal + filtrado por seguridad del rey. */
+const FILES="abcdefgh";
+const VALUES={p:100,n:320,b:330,r:500,q:900,k:20000};
+function pieceSVG(piece){
+ const type=piece.toLowerCase(),white=piece===piece.toUpperCase();
+ const fill=white?'#FFFFFF':'#18181B',stroke=white?'#18181B':'#FFFFFF',detail=white?'#18181B':'#FFFFFF';
+ const common=`fill="${fill}" stroke="${stroke}" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"`;
+ const base=`<path ${common} d="M18 88h64l-4-9H22z M25 77h50l-5-7H30z"/>`;
+ const paths={
+  k:`<path ${common} d="M47 8h6v9h9v6h-9v8h-6v-8h-9v-6h9z M50 29c-12 0-20 9-20 20 0 8 5 14 12 18l-7 8h30l-7-8c7-4 12-10 12-18 0-11-8-20-20-20z"/>`,
+  q:`<path ${common} d="M22 28l12 9 16-20 16 20 12-9-8 39H30z M22 20a5 5 0 1 0 0-10 5 5 0 0 0 0 10 M50 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10 M78 20a5 5 0 1 0 0-10 5 5 0 0 0 0 10"/>`,
+  r:`<path ${common} d="M25 15h12v12h9V15h9v12h9V15h12v23H25z M31 38h38l-4 31H35z"/>`,
+  b:`<path ${common} d="M50 12c-13 0-21 10-21 22 0 9 5 16 13 21l-7 14h30l-7-14c8-5 13-12 13-21 0-12-8-22-21-22z"/><path d="M43 23l14 20" fill="none" stroke="${detail}" stroke-width="5" stroke-linecap="round"/>`,
+  n:`<path ${common} d="M27 70c3-13 1-24 8-36 6-11 18-19 34-20l8 9-7 8 9 7-7 9 3 23z M35 70h37l-4 8H31z"/><circle cx="62" cy="31" r="3.5" fill="${detail}" stroke="none"/>`,
+  p:`<circle cx="50" cy="24" r="13" ${common}/><path ${common} d="M39 39c-1 10-8 17-13 29h48c-5-12-12-19-13-29z"/>`
+ };
+ return `<svg class="piece-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${base}${paths[type]}<path d="M30 73h40" fill="none" stroke="${detail}" stroke-width="3" opacity=".85"/></svg>`;
+}
+let gameStarted=false;
+let board=[],turn="w",castling={K:true,Q:true,k:true,q:true},epSquare=-1,halfmove=0,fullmove=1,selected=-1,legalSelected=[],history=[],snapshots=[],mode="bot",orientation="w",thinking=false,clockActive=false,clockLast=0,remaining={w:300000,b:300000},clockTimer=null,gameEnded=false,pendingPromotion=null;
+const idx=(r,c)=>r*8+c,inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8,colorOf=p=>p?(p===p.toUpperCase()?"w":"b"):null;
+function initialBoard(){return ["rnbqkbnr","pppppppp","........","........","........","........","PPPPPPPP","RNBQKBNR"].join("").split("").map(x=>x==="."?null:x)}
+function cloneState(){return {board:board.slice(),turn,castling:{...castling},epSquare,halfmove,fullmove}}
+function restore(s){board=s.board.slice();turn=s.turn;castling={...s.castling};epSquare=s.epSquare;halfmove=s.halfmove;fullmove=s.fullmove}
+function findKing(color,b=board){return b.indexOf(color==="w"?"K":"k")}
+function attacked(sq,by,b=board){const r=Math.floor(sq/8),c=sq%8;const pawnDir=by==="w"?1:-1;for(const dc of [-1,1]){let rr=r+pawnDir,cc=c+dc;if(inside(rr,cc)&&b[idx(rr,cc)]===(by==="w"?"P":"p"))return true}
+ for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){let rr=r+dr,cc=c+dc;if(inside(rr,cc)&&b[idx(rr,cc)]===(by==="w"?"N":"n"))return true}
+ for(const [dr,dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]){let rr=r+dr,cc=c+dc,dist=1;while(inside(rr,cc)){let p=b[idx(rr,cc)];if(p){if(colorOf(p)===by){let t=p.toLowerCase();if(t==="q"||(t==="r"&&(dr===0||dc===0))||(t==="b"&&dr!==0&&dc!==0)||(t==="k"&&dist===1))return true}break}rr+=dr;cc+=dc;dist++}}return false}
+function inCheck(color,b=board){let k=findKing(color,b);return k<0||attacked(k,color==="w"?"b":"w",b)}
+function pseudoMoves(color=turn){let out=[];const add=(from,to,extra={})=>out.push({from,to,...extra});for(let from=0;from<64;from++){let p=board[from];if(!p||colorOf(p)!==color)continue;let r=from>>3,c=from%8,t=p.toLowerCase(),dir=color==="w"?-1:1;
+ if(t==="p"){let nr=r+dir;if(inside(nr,c)&&!board[idx(nr,c)]){if(nr===0||nr===7){for(let promotion of ["q","r","b","n"])add(from,idx(nr,c),{promotion})}else add(from,idx(nr,c));let start=color==="w"?6:1,nr2=r+2*dir;if(r===start&&!board[idx(nr2,c)])add(from,idx(nr2,c),{double:true})}
+ for(let dc of [-1,1]){let rr=r+dir,cc=c+dc;if(!inside(rr,cc))continue;let to=idx(rr,cc),target=board[to];if((target&&colorOf(target)!==color)||to===epSquare){if(rr===0||rr===7){for(let promotion of ["q","r","b","n"])add(from,to,{promotion,enPassant:to===epSquare})}else add(from,to,{enPassant:to===epSquare})}}
+ }else if(t==="n"){for(let [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){let rr=r+dr,cc=c+dc;if(inside(rr,cc)){let to=idx(rr,cc);if(!board[to]||colorOf(board[to])!==color)add(from,to)}}}
+ else{let dirs=t==="b"? [[-1,-1],[-1,1],[1,-1],[1,1]]:t==="r"?[[0,-1],[0,1],[-1,0],[1,0]]:[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];for(let [dr,dc] of dirs){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){let to=idx(rr,cc),target=board[to];if(!target)add(from,to);else{if(colorOf(target)!==color)add(from,to);break}if(t==="k")break;rr+=dr;cc+=dc}}if(t==="k"){if(color==="w"&&from===60&&!inCheck("w")){if(castling.K&&!board[61]&&!board[62]&&board[63]==="R"&&!attacked(61,"b")&&!attacked(62,"b"))add(60,62,{castle:"K"});if(castling.Q&&!board[59]&&!board[58]&&!board[57]&&board[56]==="R"&&!attacked(59,"b")&&!attacked(58,"b"))add(60,58,{castle:"Q"})}if(color==="b"&&from===4&&!inCheck("b")){if(castling.k&&!board[5]&&!board[6]&&board[7]==="r"&&!attacked(5,"w")&&!attacked(6,"w"))add(4,6,{castle:"k"});if(castling.q&&!board[3]&&!board[2]&&!board[1]&&board[0]==="r"&&!attacked(3,"w")&&!attacked(2,"w"))add(4,2,{castle:"q"})}}}
+ }return out}
+function applyRaw(m){let p=board[m.from],captured=board[m.to];board[m.to]=p;board[m.from]=null;if(m.enPassant){captured=board[m.to+(turn==="w"?8:-8)];board[m.to+(turn==="w"?8:-8)]=null}if(m.promotion)board[m.to]=turn==="w"?m.promotion.toUpperCase():m.promotion;
+ if(m.castle){if(m.castle==="K"){board[61]="R";board[63]=null}else if(m.castle==="Q"){board[59]="R";board[56]=null}else if(m.castle==="k"){board[5]="r";board[7]=null}else{board[3]="r";board[0]=null}}
+ if(p==="K"){castling.K=false;castling.Q=false}if(p==="k"){castling.k=false;castling.q=false}if(m.from===63||m.to===63)castling.K=false;if(m.from===56||m.to===56)castling.Q=false;if(m.from===7||m.to===7)castling.k=false;if(m.from===0||m.to===0)castling.q=false;
+ epSquare=(p.toLowerCase()==="p"&&Math.abs(m.to-m.from)===16)?(m.to+m.from)/2:-1;halfmove=(p.toLowerCase()==="p"||captured)?0:halfmove+1;if(turn==="b")fullmove++;turn=turn==="w"?"b":"w";return captured}
+function legalMoves(color=turn){let candidates=pseudoMoves(color),valid=[];for(let m of candidates){let s=cloneState();let oldTurn=turn;turn=color;applyRaw(m);let safe=!inCheck(color);restore(s);turn=oldTurn;if(safe)valid.push(m)}return valid}
+function moveNotation(m,piece,captured){let name=piece.toLowerCase()==="p"?"":piece.toUpperCase();return name+(captured?"x":"")+FILES[m.to%8]+(8-(m.to>>3))+(m.promotion?"="+m.promotion.toUpperCase():"")+(m.castle?"":"")}
+function positionKey(){return board.map(x=>x||".").join("")+" "+turn+" "+Object.keys(castling).filter(k=>castling[k]).join("")+" "+epSquare}
+let repetitions={};
+function commitMove(m){if(!gameStarted||gameEnded)return;const before=cloneState(),piece=board[m.from],captured=board[m.to]||(m.enPassant?board[m.to+(turn==="w"?8:-8)]:null);snapshots.push({state:before,historyLen:history.length,remaining:{...remaining}});const notation=moveNotation(m,piece,captured);applyRaw(m);const check=inCheck(turn);const mate=check&&legalMoves(turn).length===0;history.push({notation:notation+(mate?"#":check?"+":""),color:before.turn});let key=positionKey();repetitions[key]=(repetitions[key]||0)+1;selected=-1;legalSelected=[];renderBoard();updateHistory();updateStatus();updateQuote(m,check,mate);checkGameEnd();if(!gameEnded&&mode==="bot"&&turn==="b"){thinking=true;setTimeout(()=>{if(!gameEnded&&turn==="b"){const bm=chooseBotMove();thinking=false;if(bm)commitMove(bm)}},220)}}
+function chooseBotMove(){let moves=legalMoves("b");if(!moves.length)return null;let level=+document.getElementById("level").value;if(level===1)return moves[Math.floor(Math.random()*moves.length)];if(level===2){let best=-Infinity,choice=moves[0];for(let m of moves){let s=cloneState();let cap=board[m.to]||(m.enPassant?"p":null);turn="b";applyRaw(m);let score=-evaluatePosition();if(cap)score+=VALUES[cap.toLowerCase()]*.75;if(inCheck("w"))score+=35;restore(s);if(score>best){best=score;choice=m}}return choice}
+ let best=-Infinity,choice=moves[0],alpha=-Infinity,beta=Infinity;for(let m of orderMoves(moves)){let s=cloneState();turn="b";applyRaw(m);let score=-negamax(3,-beta,-alpha);restore(s);if(score>best){best=score;choice=m}alpha=Math.max(alpha,score)}return choice}
+function evaluatePosition(){let score=0;for(let i=0;i<64;i++){let p=board[i];if(!p)continue;let v=VALUES[p.toLowerCase()];let r=i>>3,c=i%8;let center=3.5-(Math.abs(3.5-r)+Math.abs(3.5-c))/2;let bonus=p.toLowerCase()==="p"?(colorOf(p)==="w"?(6-r)*5:(r-1)*5):center*5;score+=(colorOf(p)==="w"?1:-1)*(v+bonus)}return score}
+function orderMoves(moves){return moves.slice().sort((a,b)=>{let va=board[a.to]?VALUES[board[a.to].toLowerCase()]:0,vb=board[b.to]?VALUES[board[b.to].toLowerCase()]:0;return vb-va})}
+function negamax(depth,alpha,beta){let moves=legalMoves(turn);if(depth===0)return (turn==="b"?1:-1)*evaluatePosition();if(!moves.length)return inCheck(turn)?-100000-depth:0;let best=-Infinity;for(let m of orderMoves(moves)){let s=cloneState();applyRaw(m);let score=-negamax(depth-1,-beta,-alpha);restore(s);if(score>best)best=score;if(score>alpha)alpha=score;if(alpha>=beta)break}return best}
+function checkGameEnd(){let moves=legalMoves(turn),check=inCheck(turn),msg="";if(!moves.length){gameEnded=true;msg=check?(turn==="w"?"¡Jaque mate! Ganan las negras.":"¡Jaque mate! Ganan las blancas."):"¡Tablas por ahogado!";}else if(halfmove>=100){gameEnded=true;msg="Tablas por regla de los 50 movimientos."}else if((repetitions[positionKey()]||0)>=3){gameEnded=true;msg="Tablas por triple repetición."}else if(insufficientMaterial()){gameEnded=true;msg="Tablas por material insuficiente."}if(msg){stopClock();showNotice(msg)}}
+function insufficientMaterial(){let pieces=board.filter(Boolean).map(p=>p.toLowerCase());if(pieces.some(p=>["p","r","q"].includes(p)))return false;let minors=pieces.filter(p=>p==="b"||p==="n");if(minors.length<=1)return true;if(minors.every(p=>p==="b")){let squares=board.map((p,i)=>p&&p.toLowerCase()==="b"?((i>>3)+(i%8))%2:null).filter(x=>x!==null);return squares.every(x=>x===squares[0])}return false}
+function updateHistory(){let el=document.getElementById("history");el.innerHTML="";if(!history.length){el.textContent="Todavía no hay movimientos.";return}for(let i=0;i<history.length;i+=2){let s=document.createElement("span");s.textContent=(Math.floor(i/2)+1)+". "+history[i].notation+(history[i+1]?"  "+history[i+1].notation:"");el.appendChild(s)}}
+function updateStatus(){let s=document.getElementById("statusText");if(gameEnded)return;if(!gameStarted){s.textContent="Partida preparada. Elige el modo y el tiempo; pulsa ▶ Empezar Partida cuando estés listo.";document.getElementById("whiteClock").classList.remove("active");document.getElementById("blackClock").classList.remove("active");return}let color=turn==="w"?"Blancas":"Negras";s.textContent=(inCheck(turn)?"¡JAQUE! ":"")+color+" mueven."+(thinking?" Magnus está pensando…":mode==="bot"&&turn==="b"?" Turno de Magnus.":" Selecciona una pieza.");document.getElementById("whiteClock").classList.toggle("active",clockActive&&turn==="w");document.getElementById("blackClock").classList.toggle("active",clockActive&&turn==="b")}
+function updateQuote(m,check,mate){let title=document.getElementById("quoteTitle"),txt=document.getElementById("quoteText");let lines=mate?["Una partida brillante. ¡Jaque mate!","Magnífica combinación. El rey no tiene escapatoria."]:check?["¡Jaque! Ahora la presión es real.","Una amenaza directa. Debes responder con precisión."]:m.promotion?["Una coronación puede cambiarlo todo.","El peón ha llegado lejos. ¡Qué transformación!"]:board[m.to]===null?["La posición se está poniendo interesante.","La paciencia es una de las armas más fuertes.","No basta con mover: hay que tener un plan."]:["Buena captura. Cada pieza tiene su precio.","El tablero premia la precisión, no la prisa.","Siempre hay una jugada más profunda.","El centro es el corazón de la partida."];title.textContent="Magnus comenta";txt.textContent="«"+lines[Math.floor(Math.random()*lines.length)]+"»"}
+function renderBoard(){
+ const el=document.getElementById("board");el.innerHTML="";el.classList.toggle("locked",!gameStarted);
+ for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
+  const r=orientation==="w"?vr:7-vr,c=orientation==="w"?vc:7-vc,sq=idx(r,c),piece=board[sq];
+  const square=document.createElement("div");square.className="square "+((r+c)%2===0?"light":"dark");
+  square.style.pointerEvents="auto";square.setAttribute("role","gridcell");square.setAttribute("tabindex","0");
+  square.setAttribute("aria-label",FILES[c]+(8-r)+(piece?", "+(colorOf(piece)==="w"?"blanca ":"negra ")+piece.toLowerCase():""));
+  if(sq===selected)square.classList.add("selected");
+  const destination=legalSelected.find(m=>m.to===sq);
+  if(destination)square.classList.add((board[sq]||destination.enPassant)?"capture":"legal");
+  if(piece){const holder=document.createElement("span");holder.className="piece";holder.innerHTML=pieceSVG(piece);square.appendChild(holder)}
+  if(vc===0){const coord=document.createElement("span");coord.className="coords";coord.textContent=8-r;square.appendChild(coord)}
+  square.addEventListener('click',()=>handleSquareClick(r,c));
+  square.addEventListener('keydown',event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();handleSquareClick(r,c)}});
+  el.appendChild(square);
+ }
+ updateStatus();updateClocksDisplay();
+}
+function handleSquareClick(row,col){
+ const sq=idx(row,col);
+ if(!gameStarted||gameEnded||thinking||(mode==="bot"&&turn==="b"))return;
+ const piece=board[sq];
+ if(selected>=0){
+  const move=legalSelected.find(m=>m.to===sq);
+  if(move){if(move.promotion){askPromotion(move);return}commitMove(move);return}
+ }
+ if(piece&&colorOf(piece)===turn){selected=sq;legalSelected=legalMoves().filter(m=>m.from===sq)}
+ else{selected=-1;legalSelected=[]}
+ renderBoard();
+}
+function askPromotion(m){pendingPromotion=m;let choices=document.getElementById("promoChoices");choices.innerHTML="";for(let type of ["q","r","b","n"]){let b=document.createElement("button");b.className="promotion-piece";b.innerHTML=pieceSVG(turn==="w"?type.toUpperCase():type);b.onclick=()=>{document.getElementById("promotionModal").style.display="none";let chosen={...pendingPromotion,promotion:type};pendingPromotion=null;commitMove(chosen)};choices.appendChild(b)}document.getElementById("promotionModal").style.display="grid"}
+function showNotice(message){let modal=document.getElementById("noticeModal");modal.querySelector("h2").textContent=message;modal.querySelector("p").textContent="La partida ha terminado.";document.getElementById("closeNotice").textContent="Cerrar";modal.style.display="grid"}
+function startClock(){let mins=+document.getElementById("timeControl").value;remaining={w:mins*60000,b:mins*60000};clockActive=mins>0;clockLast=Date.now();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tickClock,200);updateClocksDisplay()}
+function tickClock(){if(!gameStarted||!clockActive||gameEnded)return;let now=Date.now(),delta=now-clockLast;clockLast=now;remaining[turn]-=delta;if(remaining[turn]<=0){remaining[turn]=0;gameEnded=true;stopClock();showNotice(turn==="w"?"Tiempo agotado. Ganan las negras.":"Tiempo agotado. Ganan las blancas.")}updateClocksDisplay()}
+function stopClock(){clockActive=false;if(clockTimer)clearInterval(clockTimer);clockTimer=null;updateClocksDisplay()}
+function updateClocksDisplay(){for(let c of ["w","b"]){let ms=Math.max(0,remaining[c]),sec=Math.ceil(ms/1000),m=Math.floor(sec/60),s=sec%60;document.getElementById(c==="w"?"whiteClock":"blackClock").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}}
+function startNew(){stopClock();gameStarted=false;board=initialBoard();turn="w";castling={K:true,Q:true,k:true,q:true};epSquare=-1;halfmove=0;fullmove=1;selected=-1;legalSelected=[];history=[];snapshots=[];repetitions={};repetitions[positionKey()]=1;gameEnded=false;thinking=false;orientation="w";remaining={w:(+document.getElementById("timeControl").value)*60000,b:(+document.getElementById("timeControl").value)*60000};document.getElementById("startMatch").disabled=false;document.getElementById("startMatch").textContent="▶ Empezar Partida";renderBoard();updateHistory();updateStatus();document.getElementById("quoteTitle").textContent="Magnus está listo";document.getElementById("quoteText").textContent="«Elige tus ajustes y pulsa empezar cuando estés listo.»";document.getElementById("noticeModal").style.display="none"}
+function undoMove(){if(!gameStarted||!snapshots.length||thinking)return;let count=mode==="bot"&&history.length>=2?2:1;while(count--&&snapshots.length){let s=snapshots.pop();restore(s.state);history.length=s.historyLen;remaining={...s.remaining}}gameEnded=false;selected=-1;legalSelected=[];repetitions={};repetitions[positionKey()]=1;stopClock();renderBoard();updateHistory();updateStatus();document.getElementById("noticeModal").style.display="none"}
+function showView(view){
+ document.body.classList.toggle("game-active",view==="chess"||view==="chef"||view==="piano"||view==="lastturn"||view==="bunker"||view==="trivia");
+ const views={home:"homeView",games:"catalog",community:"communityView",chess:"gameView",chef:"chefView",piano:"pianoView",lastturn:"lastTurnView",bunker:"bunkerView",trivia:"triviaView"};
+ Object.entries(views).forEach(([key,id])=>{const el=document.getElementById(id);el.hidden=(key!==view);if(key==="chess")el.style.display=key===view?"block":"none"});
+ document.querySelectorAll(".nav-link").forEach(link=>link.classList.toggle("active",link.dataset.view===view));
+ if(view!=="chess"&&gameStarted)stopClock();
+ if(view!=="piano")pianoStop();
+ if(view!=="lastturn"){ltStop();document.getElementById("ltEndModal").style.display="none";}
+ if(view!=="bunker")bkStopTimer();
+ if(view!=="trivia")triviaStop();
+ window.scrollTo({top:0,behavior:"auto"});
+}
+function openGame(){mode="bot";document.getElementById("vsBot").classList.add("active");document.getElementById("localMode").classList.remove("active");document.getElementById("level").disabled=false;showView("chess");startNew();renderBoard()}
+document.getElementById("backCatalog").onclick=()=>{stopClock();showView("games")};
+function openChefGame(){chefResetToSetup();showView("chef")}
+function openPianoGame(){pianoReset();showView("piano")}
+function openLastTurnGame(){ltPrepare();showView("lastturn")}
+function openBunkerGame(){bkPrepare();showView("bunker")}
+function openTriviaGame(){triviaResetToSetup();showView("trivia")}
+document.getElementById("chefBack").onclick=()=>{chefPause();showView("games")};
+document.getElementById("pianoBack").onclick=()=>{pianoStop();showView("games")};
+document.querySelectorAll(".nav-link").forEach(link=>link.addEventListener("click",()=>showView(link.dataset.view)));
+document.getElementById("logoHome").addEventListener("click",()=>showView("home"));
+document.getElementById("logoHome").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showView("home")}});
+document.getElementById("exploreGames").onclick=()=>showView("games");
+document.getElementById("homeAllGames").onclick=()=>showView("games");
+document.getElementById("backHome").onclick=()=>showView("home");
+document.getElementById("featuredPlay").onclick=openGame;
+document.getElementById("vsBot").onclick=()=>{mode="bot";document.getElementById("vsBot").classList.add("active");document.getElementById("localMode").classList.remove("active");document.getElementById("level").disabled=false;startNew()};
+document.getElementById("localMode").onclick=()=>{mode="local";document.getElementById("localMode").classList.add("active");document.getElementById("vsBot").classList.remove("active");document.getElementById("level").disabled=true;startNew()};
+document.getElementById("newGame").onclick=startNew;document.getElementById("undo").onclick=undoMove;document.getElementById("resign").onclick=()=>{if(!gameStarted||gameEnded)return;gameEnded=true;stopClock();showNotice(turn==="w"?"Las blancas abandonan. Ganan las negras.":"Las negras abandonan. Ganan las blancas.")};
+document.getElementById("timeControl").onchange=startNew;document.getElementById("level").onchange=()=>{if(mode==="bot")startNew()};
+document.getElementById("startMatch").onclick=()=>{if(gameStarted)return;gameStarted=true;selected=-1;legalSelected=[];startClock();document.getElementById("startMatch").disabled=true;document.getElementById("startMatch").textContent="✓ Partida en curso";renderBoard();updateStatus()};
+/* Iniciar el reloj con la primera jugada del jugador que tiene el turno. */
+const originalCommit=commitMove;
+commitMove=function(m){originalCommit(m);if(mode==="local")orientation=turn;renderBoard()};
+
+/* ========================= CHEF CAOS: motor de juego independiente ========================= */
+const CHEF_RECIPES=[
+ {id:"classic",name:"Hamburguesa Clásica",items:["bread","meat","choppedLettuce"]},
+ {id:"cheese",name:"Cheeseburger",items:["bread","meat","cheese","slicedTomato"]},
+ {id:"veggie",name:"Sándwich Veggie",items:["bread","cheese","choppedLettuce","slicedTomato"]}
+];
+const CHEF_ING={
+ bread:{name:"Pan",emoji:"🍞",ticket:"🍞",label:"Pan"},
+ rawMeat:{name:"Carne cruda",emoji:"🥩",label:"Carne Cruda"},
+ meat:{name:"Carne lista",emoji:"🍖",ticket:"🍖",label:"Carne Lista"},
+ burned:{name:"Carbón",emoji:"🔥",label:"Carbón"},
+ cheese:{name:"Queso",emoji:"🧀",ticket:"🧀",label:"Queso"},
+ lettuce:{name:"Lechuga",emoji:"🥬",label:"Lechuga"},
+ choppedLettuce:{name:"Lechuga picada",emoji:"🥗",ticket:"🥬",label:"Lechuga Picada"},
+ tomato:{name:"Tomate",emoji:"🍅",label:"Tomate"},
+ slicedTomato:{name:"Tomate en rodajas",emoji:"🍅",ticket:"🍅",label:"Tomate en Rodajas"}
+};
+const CHEF_DIFFICULTY={
+ calm:{patience:58,spawnEvery:5200,label:"Turno Tranquilo"},
+ rush:{patience:43,spawnEvery:3900,label:"Hora Punta"},
+ chaos:{patience:32,spawnEvery:2800,label:"Caos Total"}
+};
+let hackerInfiniteChef=false,hackerInfinitePiano=false,hackerInfiniteLastTurn=false,secretCodeUnlocked=false;
+let chefRunning=false,chefEnded=false,chefRemaining=300000,chefScore=0,chefCompleted=0,chefCombo=0,chefLastDelivery=0;
+let chefLastTick=0,chefTimer=null,chefTickets=[],chefNextTicket=0,chefHandItem=null,chefPlateItems=[],chefPan={item:null,started:0,state:"empty"},chefChop={item:null,count:0,lastClick:0,started:0},chefDifficulty="calm",chefOrderId=0;
+const chefEl=id=>document.getElementById(id);
+function chefResetToSetup(){
+ chefPause();chefRunning=false;chefEnded=false;chefRemaining=300000;chefScore=0;chefCompleted=0;chefCombo=0;chefLastDelivery=0;chefTickets=[];chefNextTicket=0;chefHandItem=null;chefPlateItems=[];chefPan={item:null,started:0,state:"empty"};chefChop={item:null,count:0,lastClick:0,started:0};chefOrderId=0;
+ chefDifficulty=chefEl("chefDifficulty").value;
+ chefEl("chefSetup").style.display="grid";chefEl("chefStart").disabled=false;chefEl("chefStart").textContent="▶ Empezar Turno";
+ chefEl("chefEndModal").style.display="none";chefEl("chefFeedback").className="chef-feedback";chefMessage("¡La cocina está preparada! Elige una dificultad y empieza el turno.");
+ chefEl("chefTime").textContent=hackerInfiniteChef?"∞ (INFINITO)":"05:00";chefEl("chefTime").classList.toggle("chef-infinite",hackerInfiniteChef);chefEl("chefScore").textContent="0000";chefEl("chefCompleted").textContent="0";chefEl("chefCombo").textContent="COMBO ×0";
+ chefDrawTickets();chefRenderKitchen();
+}
+function chefStartTurn(){
+ if(chefRunning)return;
+ chefDifficulty=chefEl("chefDifficulty").value;
+ chefRunning=true;chefEnded=false;chefRemaining=300000;chefLastTick=Date.now();
+ chefEl("chefSetup").style.display="none";chefEl("chefStart").disabled=true;
+ chefTickets=[];chefOrderId=0;for(let i=0;i<2;i++)chefSpawnTicket();
+ chefNextTicket=Date.now()+CHEF_DIFFICULTY[chefDifficulty].spawnEvery;
+ chefTimer=setInterval(chefTick,100);chefMessage("¡Servicio abierto! Revisa los tickets y empieza a cocinar.");
+ chefDrawTickets();chefUpdateHud();
+}
+function chefPause(){if(chefTimer){clearInterval(chefTimer);chefTimer=null}chefRunning=false}
+function chefFinishTurn(){
+ if(chefEnded)return;chefEnded=true;chefPause();chefRemaining=0;chefUpdateHud();
+ chefEl("chefFinalScore").textContent=chefScore+" PTS";
+ chefEl("chefFinalStats").textContent=chefCompleted+" pedidos completados · Combo máximo no acumulativo: ×"+chefCombo;
+ chefEl("chefEndModal").style.display="grid";
+}
+function chefTick(){
+ if(!chefRunning||chefEnded)return;
+ const now=Date.now(),delta=Math.min(500,now-chefLastTick);chefLastTick=now;if(!hackerInfiniteChef)chefRemaining=Math.max(0,chefRemaining-delta);
+ // La sartén usa tiempo real desde que se colocó la carne.
+ if(chefPan.item==="rawMeat"&&chefPan.state==="cooking"){
+  const elapsed=(now-chefPan.started)/1000;
+  if(elapsed>7){chefPan.item="burned";chefPan.state="burned";chefMessage("¡Se quemó la carne! Retírala al basurero.","bad")}
+  else if(elapsed>=3){chefPan.state="ready"}
+ }
+ // Los tickets pierden paciencia de forma independiente.
+ chefTickets.forEach(t=>t.remaining=Math.max(0,t.remaining-delta));
+ const before=chefTickets.length;chefTickets=chefTickets.filter(t=>t.remaining>0);
+ if(chefTickets.length<before){chefCombo=0;chefMessage("Un cliente perdió la paciencia. ¡No dejes que se acumulen!","bad");chefSpawnTicket()}
+ if(chefTickets.length<3&&now>=chefNextTicket){chefSpawnTicket();chefNextTicket=now+CHEF_DIFFICULTY[chefDifficulty].spawnEvery}
+ if(!hackerInfiniteChef&&chefRemaining<=0){chefFinishTurn();return}
+ chefUpdateHud();chefDrawTickets();chefRenderKitchen();
+}
+function chefSpawnTicket(){
+ if(chefTickets.length>=3)return;
+ const recipe=CHEF_RECIPES[Math.floor(Math.random()*CHEF_RECIPES.length)];
+ const patience=CHEF_DIFFICULTY[chefDifficulty].patience*1000;
+ chefTickets.push({id:++chefOrderId,recipe,remaining:patience,total:patience});
+ chefDrawTickets();
+}
+function chefDrawTickets(){
+ const wrap=chefEl("chefTickets");if(!wrap)return;wrap.innerHTML="";
+ if(!chefTickets.length){wrap.innerHTML='<div class="empty" style="grid-column:1/-1;padding:20px">No hay comandas activas. ¡En breve llegará otro cliente!</div>';return}
+ chefTickets.forEach(t=>{
+  const pct=Math.max(0,t.remaining/t.total*100),card=document.createElement("article");card.className="chef-ticket";
+  const symbols=t.recipe.items.map(k=>CHEF_ING[k].ticket||CHEF_ING[k].emoji).join(" + ");
+  const labels=t.recipe.items.map(k=>CHEF_ING[k].label).join(" + ");
+  card.innerHTML=`<h3>🎟️ Ticket #${t.id} · ${t.recipe.name}</h3><div class="recipe">${symbols}</div><div class="recipe-label">${labels}</div><div class="chef-patience"><i style="width:${pct}%;background:${pct<30?'var(--coral)':pct<60?'var(--yellow)':'var(--mint)'}"></i></div><small>Paciencia: ${Math.ceil(t.remaining/1000)} s</small>`;
+  wrap.appendChild(card);
+ });
+}
+function chefRenderKitchen(){
+ const hand=chefHandItem?CHEF_ING[chefHandItem]:null;
+ chefEl("chefHand").textContent=hand?hand.emoji+" "+hand.label:"✋ Vacía";
+ chefEl("chefHandHint").textContent=hand?"Lleva este ingrediente a una estación o al plato.":"Toma un ingrediente de la despensa.";
+ chefEl("chefPlate").textContent=chefPlateItems.length?chefPlateItems.map(k=>CHEF_ING[k].emoji).join(" + "):"🍽️ Vacío";
+ chefEl("chefPlateHint").textContent=chefPlateItems.length?chefPlateItems.map(k=>CHEF_ING[k].label).join(" · "):"Coloca aquí los ingredientes preparados.";
+ const pan=chefPan.item?CHEF_ING[chefPan.state==="ready"?"meat":chefPan.item]:null;
+ chefEl("chefPanDisplay").textContent=pan?pan.emoji+" "+pan.label:"🍳 Vacía";
+ let cookPct=0,panStatus="Esperando carne cruda";
+ if(chefPan.state==="cooking"){cookPct=Math.min(100,(Date.now()-chefPan.started)/3000*100);panStatus="Cocinando… "+Math.min(7,((Date.now()-chefPan.started)/1000)).toFixed(1)+" s / 7 s"}
+ else if(chefPan.state==="ready"){cookPct=100;panStatus="¡Carne lista! Recógela ahora."}
+ else if(chefPan.state==="burned"){cookPct=100;panStatus="¡Quemada! Tírala al basurero."}
+ chefEl("chefCookBar").style.width=cookPct+"%";chefEl("chefCookBar").style.background=chefPan.state==="burned"?"var(--coral)":"var(--mint)";chefEl("chefPanStatus").textContent=panStatus;
+ chefEl("chefChopDisplay").textContent=chefChop.item?CHEF_ING[chefChop.item].emoji+" "+CHEF_ING[chefChop.item].label:"🔪 Lista";
+ chefEl("chefChopStatus").textContent=chefChop.item?chefChop.count+" / 3 cortes":"0 / 3 cortes";
+ chefEl("chefChopBar").style.width=(chefChop.count/3*100)+"%";
+ chefEl("chefAssembleDisplay").textContent=chefPlateItems.length+" ingrediente(s)";
+ chefEl("chefScore").textContent=String(chefScore).padStart(4,"0");chefEl("chefCompleted").textContent=chefCompleted;
+ chefEl("chefCombo").textContent="COMBO ×"+chefCombo;
+}
+function chefUpdateHud(){
+ const sec=Math.ceil(chefRemaining/1000);chefEl("chefTime").textContent=hackerInfiniteChef?"∞ (INFINITO)":String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");chefEl("chefTime").classList.toggle("chef-infinite",hackerInfiniteChef);
+ chefEl("chefScore").textContent=String(chefScore).padStart(4,"0");chefEl("chefCompleted").textContent=chefCompleted;chefEl("chefCombo").textContent="COMBO ×"+chefCombo;
+}
+function chefMessage(msg,type=""){
+ const el=chefEl("chefFeedback");el.textContent=msg;el.className="chef-feedback"+(type?" "+type:"");
+}
+function chefNeedRunning(){if(!chefRunning||chefEnded){chefMessage("Primero pulsa ▶ Empezar Turno para activar la cocina.","bad");return false}return true}
+function chefTake(key){
+ if(!chefNeedRunning())return;
+ if(chefHandItem){chefMessage("Tu mano ya está ocupada. Usa una estación, arma el plato o tira el ingrediente.","bad");return}
+ chefHandItem=key;chefRenderKitchen();chefMessage("Tomaste: "+CHEF_ING[key].label+".");
+}
+function chefUsePan(){
+ if(!chefNeedRunning())return;
+ if(!chefPan.item){
+  if(chefHandItem!=="rawMeat"){chefMessage("Primero toma 🥩 Carne Cruda de la despensa.","bad");return}
+  chefPan={item:"rawMeat",started:Date.now(),state:"cooking"};chefHandItem=null;chefRenderKitchen();chefMessage("Carne a la sartén. Espera 3 segundos y retírala antes de los 7.");
+ }else if(chefPan.state==="ready"){
+  if(chefHandItem){chefMessage("Tu mano debe estar vacía para recoger la carne lista.","bad");return}
+  chefHandItem="meat";chefPan={item:null,started:0,state:"empty"};chefRenderKitchen();chefMessage("¡Carne lista! 🍖 Ya puedes añadirla al plato.","good");
+ }else if(chefPan.state==="burned"){
+  chefMessage("La carne está quemada. Usa el basurero para vaciar la sartén.","bad");
+ }else chefMessage("La carne sigue cocinándose. Recógela entre los 3 y 7 segundos.");
+}
+function chefChopAction(){
+ if(!chefNeedRunning())return;
+ if(!chefChop.item){
+  if(!["lettuce","tomato"].includes(chefHandItem)){chefMessage("Toma 🥬 Lechuga o 🍅 Tomate antes de usar la tabla.","bad");return}
+  chefChop={item:chefHandItem,count:0,lastClick:0,started:Date.now()};chefHandItem=null;chefMessage("¡A picar! Haz 3 clics rápidos en la tabla.","good");chefRenderKitchen();return;
+ }
+ const now=Date.now();
+ if(chefChop.lastClick&&now-chefChop.lastClick>1800)chefChop.count=0;
+ chefChop.count++;chefChop.lastClick=now;
+ if(chefChop.count>=3){
+  chefHandItem=chefChop.item==="lettuce"?"choppedLettuce":"slicedTomato";
+  const finished=CHEF_ING[chefHandItem].label;chefChop={item:null,count:0,lastClick:0,started:0};
+  chefMessage("¡Listo! "+finished+" preparado.","good");
+ }else chefMessage("Corte "+chefChop.count+" de 3. ¡Sigue rápido!");
+ chefRenderKitchen();
+}
+function chefAssemble(){
+ if(!chefNeedRunning())return;
+ if(!chefHandItem){chefMessage("No llevas ningún ingrediente en la mano.","bad");return}
+ if(chefHandItem==="rawMeat"||chefHandItem==="burned"||chefHandItem==="lettuce"||chefHandItem==="tomato"){chefMessage("Ese ingrediente necesita preparación antes de ir al plato.","bad");return}
+ chefPlateItems.push(chefHandItem);chefMessage("Añadido al plato: "+CHEF_ING[chefHandItem].label+".");chefHandItem=null;chefRenderKitchen();
+}
+function chefClearPlate(){
+ if(!chefNeedRunning())return;
+ chefPlateItems=[];chefRenderKitchen();chefMessage("Plato vacío. Puedes empezar de nuevo.");
+}
+function chefTrash(){
+ if(!chefNeedRunning())return;
+ const had=!!chefHandItem||chefPlateItems.length>0||!!chefPan.item||!!chefChop.item;
+ chefHandItem=null;chefPlateItems=[];
+ if(chefPan.item)chefPan={item:null,started:0,state:"empty"};
+ if(chefChop.item)chefChop={item:null,count:0,lastClick:0,started:0};
+ chefRenderKitchen();chefMessage(had?"Ingredientes y plato descartados. ¡A seguir!":"No había nada que tirar.");
+}
+function chefDeliver(){
+ if(!chefNeedRunning())return;
+ if(chefHandItem||!chefPlateItems.length){chefMessage("Arma un plato completo antes de entregarlo.","bad");return}
+ const key=a=>a.slice().sort().join("|");
+ const plateKey=key(chefPlateItems);
+ const ticket=chefTickets.find(t=>key(t.recipe.items)===plateKey);
+ if(!ticket){chefScore=Math.max(0,chefScore-15);chefCombo=0;chefMessage("Pedido incorrecto. Revisa los ingredientes y las comandas activas. −15 puntos.","bad");chefRenderKitchen();return}
+ const speedBonus=Math.round(ticket.remaining/ticket.total*50),comboBonus=chefCombo*20,points=100+speedBonus+comboBonus;
+ chefScore+=points;chefCompleted++;chefCombo++;chefLastDelivery=Date.now();chefTickets=chefTickets.filter(t=>t.id!==ticket.id);chefPlateItems=[];
+ chefSpawnTicket();chefMessage("¡PEDIDO ENTREGADO! +"+points+" puntos · bonus rapidez +"+speedBonus+" · combo +"+comboBonus,"good");
+ const panel=chefEl("chefTickets");panel.classList.remove("chef-flash");void panel.offsetWidth;panel.classList.add("chef-flash");
+ chefRenderKitchen();chefDrawTickets();chefUpdateHud();
+}
+chefEl("chefStart").addEventListener("click",chefStartTurn);
+chefEl("chefDifficulty").addEventListener("change",()=>{chefDifficulty=chefEl("chefDifficulty").value});
+chefEl("chefPanAction").addEventListener("click",chefUsePan);
+chefEl("chefChopAction").addEventListener("click",chefChopAction);
+chefEl("chefAssemble").addEventListener("click",chefAssemble);
+chefEl("chefClearPlate").addEventListener("click",chefClearPlate);
+chefEl("chefTrash").addEventListener("click",chefTrash);
+chefEl("chefDeliver").addEventListener("click",chefDeliver);
+chefEl("chefPanAction").addEventListener("click",()=>{if(chefPan.state==="burned"&&chefRunning){chefPan={item:null,started:0,state:"empty"};chefRenderKitchen();chefMessage("Carbón descartado. La sartén está lista.")}});
+document.querySelectorAll("#chefPantry [data-ingredient]").forEach(b=>b.addEventListener("click",()=>chefTake(b.dataset.ingredient)));
+chefEl("chefReplay").addEventListener("click",()=>{chefResetToSetup();chefEl("chefDifficulty").value=chefDifficulty;chefRenderKitchen()});
+chefEl("chefEndGames").addEventListener("click",()=>{chefResetToSetup();showView("games")});
+chefResetToSetup();
+/* ======================= FIN MOTOR CHEF CAOS ======================= */
+
+
+/* ======================== PIANO RUSH: juego rítmico ======================== */
+const pianoEl=id=>document.getElementById(id);
+const PIANO_STYLES={
+ major:{label:"Pop / Alegre",scale:[0,2,4,5,7,9,11],bpm:[108,128]},
+ minor:{label:"Épico / Misterioso",scale:[0,2,3,5,7,8,10],bpm:[88,116]},
+ arcade:{label:"Arcade Electrónico",scale:[0,3,5,7,10],bpm:[136,168]}
+};
+let pianoRAF=0,pianoAudio=null,pianoPlaying=false,pianoCountdownTimer=null,pianoStartAt=0,pianoElapsed=0,pianoDuration=0,pianoNotes=[],pianoScore=0,pianoCombo=0,pianoMaxCombo=0,pianoLives=5,pianoHits=0,pianoAttempts=0,pianoSpeed=1,pianoSong="random",pianoLastFrame=0,pianoTrackNumber=0,pianoTrackMode="",pianoTrackSerial=0,pianoLastChartSignature="";
+const pianoRand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+const pianoMidiFreq=midi=>440*Math.pow(2,(midi-69)/12);
+function pianoMakeChart(){
+ let styleKey=pianoSong;
+ if(styleKey==="random")styleKey=["major","minor","arcade"][pianoRand(0,2)];
+ const style=PIANO_STYLES[styleKey],scale=style.scale,baseBpm=pianoRand(style.bpm[0],style.bpm[1]);
+ const bpm=styleKey==="arcade"?baseBpm:baseBpm;
+ const beat=60/bpm/pianoSpeed;
+ const scaleNotes=[];
+ for(let octave=0;octave<4;octave++)for(const degree of scale)scaleNotes.push(48+octave*12+degree);
+ const laneFor=midi=>Math.min(3,Math.floor((midi-48)/9));
+ const contours=[ [0,1,2,1,3,2], [0,2,1,3,2,1], [3,2,1,0,1,2], [0,1,3,2,4,3,1], [2,0,1,3,2,4], [0,2,3,1,2,4,3], [4,3,2,1,0,2] ];
+ const total=pianoRand(45,65),generated=[];let previousLane=-1,run=0,degreeCursor=pianoRand(0,scale.length-1),t=2.15;
+ while(generated.length<total){
+  const contour=contours[pianoRand(0,contours.length-1)].slice();
+  const phraseLength=pianoRand(4,8),phrase=[];
+  while(phrase.length<phraseLength){
+   const shape=contour[phrase.length%contour.length];
+   const signed=(phrase.length%2===0?1:-1);
+   const degree=degreeCursor+shape*signed+pianoRand(-1,1);
+   phrase.push(degree);
+  }
+  const transpose=pianoRand(-2,2);
+  for(let j=0;j<phrase.length&&generated.length<total;j++){
+   const degree=phrase[j]+transpose;
+   const octaveShift=pianoRand(0,1);
+   let targetMidi=60+degree* (12/scale.length)+octaveShift*5;
+   targetMidi=Math.max(49,Math.min(82,Math.round(targetMidi)));
+   let candidates=scaleNotes.slice().sort((a,b)=>Math.abs(a-targetMidi)-Math.abs(b-targetMidi));
+   let chosen=candidates.find(m=>{const lane=laneFor(m);return !(lane===previousLane&&run>=2)});
+   if(chosen===undefined)chosen=candidates[0];
+   const lane=laneFor(chosen);
+   run=lane===previousLane?run+1:1;previousLane=lane;
+   generated.push({id:generated.length,lane,time:t,frequency:pianoMidiFreq(chosen),midi:chosen,done:false,spawned:false});
+   const spacing=(j===phrase.length-1)?1.22:(Math.random()<.18?1.35:1);
+   t+=beat*spacing;
+  }
+  degreeCursor+=pianoRand(-2,2);
+ }
+ pianoNotes=generated;pianoDuration=t+1.5;
+ pianoTrackSerial++;pianoTrackNumber=400+pianoTrackSerial;pianoTrackMode=style.label;
+ let signature=generated.map(n=>n.midi).join(",");
+ if(signature===pianoLastChartSignature){const first=generated[0],alternate=scaleNotes.find(m=>laneFor(m)===first.lane&&m!==first.midi);if(alternate!==undefined){first.midi=alternate;first.frequency=pianoMidiFreq(alternate)}else{first.time+=.07}signature=generated.map(n=>n.midi).join(",")+"-"+generated[0].time}
+ pianoLastChartSignature=signature;
+ pianoEl("pianoTrackTitle").textContent=`🎹 Pista #${pianoTrackNumber} — ${pianoTrackMode}`;
+}
+function pianoReset(){pianoStop();pianoEl("pianoEndModal").style.display="none";pianoEl("pianoSetup").style.display="grid";pianoEl("pianoStart").disabled=false;pianoEl("pianoCountdown").style.display="none";pianoScore=0;pianoCombo=0;pianoMaxCombo=0;pianoLives=5;pianoHits=0;pianoAttempts=0;pianoEl("pianoScore").textContent="000000";pianoEl("pianoCombo").textContent="×0";pianoEl("pianoMaxCombo").textContent="0";pianoEl("pianoLives").textContent="♥♥♥♥♥";pianoEl("pianoProgress").style.width="0%";pianoEl("pianoLanes").querySelectorAll(".piano-note").forEach(n=>n.remove());pianoSong=pianoEl("pianoSong").value;pianoSpeed=Number(pianoEl("pianoSpeed").value);pianoEl("pianoTrackTitle").textContent="🎹 PIANO RUSH · LISTO PARA UNA NUEVA PISTA";}
+function pianoStop(){pianoPlaying=false;if(pianoRAF)cancelAnimationFrame(pianoRAF);pianoRAF=0;if(pianoCountdownTimer){clearInterval(pianoCountdownTimer);pianoCountdownTimer=null}if(pianoAudio){try{pianoAudio.close()}catch(e){}pianoAudio=null}pianoEl("pianoCountdown")?.style.setProperty("display","none");}
+function pianoTone(freq,duration=.24,type="sine",volume=.12){if(!pianoAudio)return;const now=pianoAudio.currentTime,osc=pianoAudio.createOscillator(),gain=pianoAudio.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,now);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(volume,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);osc.connect(gain);gain.connect(pianoAudio.destination);osc.start(now);osc.stop(now+duration+.03)}
+function pianoStart(){if(pianoPlaying)return;pianoStop();pianoAudio=new (window.AudioContext||window.webkitAudioContext)();if(pianoAudio.state==="suspended")pianoAudio.resume();pianoSong=pianoEl("pianoSong").value;pianoSpeed=Number(pianoEl("pianoSpeed").value);pianoMakeChart();pianoScore=0;pianoCombo=0;pianoMaxCombo=0;pianoLives=5;pianoHits=0;pianoAttempts=0;pianoEl("pianoScore").textContent="000000";pianoEl("pianoCombo").textContent="×0";pianoEl("pianoMaxCombo").textContent="0";pianoEl("pianoLives").textContent="♥♥♥♥♥";pianoEl("pianoProgress").style.width="0%";pianoEl("pianoLanes").querySelectorAll(".piano-note").forEach(n=>n.remove());pianoEl("pianoSetup").style.display="none";pianoEl("pianoStart").disabled=true;
+ let count=3;pianoEl("pianoCountdown").textContent="3";pianoEl("pianoCountdown").style.display="grid";pianoCountdownTimer=setInterval(()=>{count--;pianoEl("pianoCountdown").textContent=count>0?String(count):count===0?"¡YA!":"";if(count<0){clearInterval(pianoCountdownTimer);pianoCountdownTimer=null;pianoEl("pianoCountdown").style.display="none";pianoPlaying=true;pianoStartAt=performance.now();pianoLastFrame=pianoStartAt;pianoRAF=requestAnimationFrame(pianoFrame)}},700);
+}
+function pianoFeedback(text,kind){const f=document.createElement("div");f.className="piano-float "+kind;f.textContent=text;pianoEl("pianoStage").appendChild(f);setTimeout(()=>f.remove(),700)}
+function pianoFrame(now){if(!pianoPlaying)return;const elapsed=(now-pianoStartAt)/1000;const dt=Math.min(.05,(now-pianoLastFrame)/1000);pianoLastFrame=now;const stage=pianoEl("pianoStage"),target=stage.clientHeight-82,travel=target+34,fall=1.65/pianoSpeed;
+ for(const note of pianoNotes){const until=note.time-elapsed;if(!note.spawned&&until<=fall){const el=document.createElement("div");el.className="piano-note l"+note.lane;el.dataset.note=note.id;pianoEl("pianoLanes").children[note.lane].appendChild(el);note.el=el;note.spawned=true}if(note.el&&!note.done){const y=target-(until/fall)*travel;note.el.style.top=Math.max(-30,Math.min(stage.clientHeight+30,y)) + "px";if(elapsed>note.time+.24){pianoJudgeMiss(note)}}}
+ pianoEl("pianoProgress").style.width=Math.min(100,elapsed/pianoDuration*100)+"%";if(elapsed>=pianoDuration||pianoLives<=0){pianoFinish(pianoLives>0);return}pianoRAF=requestAnimationFrame(pianoFrame)}
+function pianoJudgeMiss(note){if(note.done)return;note.done=true;note.el?.remove();pianoAttempts++;if(!hackerInfinitePiano)pianoLives=Math.max(0,pianoLives-1);pianoCombo=0;pianoTone(110,.28,"sawtooth",.16);pianoHud();pianoFeedback("FALLO","miss")}
+function pianoHit(lane){if(!pianoPlaying)return;const elapsed=(performance.now()-pianoStartAt)/1000;const candidates=pianoNotes.filter(n=>!n.done&&n.lane===lane&&Math.abs(n.time-elapsed)<=.29).sort((a,b)=>Math.abs(a.time-elapsed)-Math.abs(b.time-elapsed));if(!candidates.length){pianoAttempts++;if(!hackerInfinitePiano)pianoLives=Math.max(0,pianoLives-1);pianoCombo=0;pianoTone(95,.25,"square",.13);pianoHud();pianoFeedback("FALLO","miss");return}const n=candidates[0],delta=Math.abs(n.time-elapsed);n.done=true;n.el?.remove();pianoHits++;pianoAttempts++;pianoCombo++;pianoMaxCombo=Math.max(pianoMaxCombo,pianoCombo);const mult=pianoCombo>=16?4:pianoCombo>=8?3:pianoCombo>=4?2:1;const perfect=delta<=.105;const points=(perfect?100:50)*mult;pianoScore+=points;const freq=n.frequency||pianoMidiFreq(60+lane*3);pianoTone(freq,.24,"triangle",.14);pianoHud();pianoFeedback(perfect?"¡PERFECTO! +"+points:"BIEN +"+points,perfect?"perfect":"good")}
+function pianoHud(){pianoEl("pianoScore").textContent=String(pianoScore).padStart(6,"0");const mult=pianoCombo>=16?4:pianoCombo>=8?3:pianoCombo>=4?2:1;pianoEl("pianoCombo").textContent="×"+pianoCombo+(pianoCombo>=4?" · x"+mult:"");pianoEl("pianoMaxCombo").textContent=pianoMaxCombo;pianoEl("pianoLives").textContent="♥".repeat(pianoLives)+"♡".repeat(5-pianoLives)}
+function pianoFinish(completed){if(!pianoPlaying)return;pianoPlaying=false;if(pianoRAF)cancelAnimationFrame(pianoRAF);pianoRAF=0;const accuracy=pianoAttempts?Math.round(pianoHits/pianoAttempts*100):0;pianoEl("pianoEndTitle").textContent=completed?"¡Canción completada!":"¡Sin energía!";pianoEl("pianoFinalScore").textContent=pianoScore.toLocaleString("es-ES")+" PTS";pianoEl("pianoEndStats").textContent="Precisión: "+accuracy+"% · Racha máxima: "+pianoMaxCombo;pianoEl("pianoEndModal").style.display="grid";if(pianoAudio){pianoAudio.close();pianoAudio=null}}
+function pianoPress(lane){const key=pianoEl("pianoStage").parentElement.querySelector('[data-piano-lane="'+lane+'"]');key?.classList.add("pressed");setTimeout(()=>key?.classList.remove("pressed"),100);pianoHit(lane)}
+document.addEventListener("keydown",e=>{if(!pianoPlaying)return;const keys={d:0,ArrowLeft:0,f:1,ArrowDown:1,j:2,ArrowUp:2,k:3,ArrowRight:3};const lane=keys[e.key.length===1?e.key.toLowerCase():e.key];if(lane!==undefined){e.preventDefault();pianoPress(lane)}});
+document.querySelectorAll("[data-piano-lane]").forEach(b=>{b.addEventListener("pointerdown",e=>{e.preventDefault();pianoPress(Number(b.dataset.pianoLane))})});
+pianoEl("pianoStart").addEventListener("click",pianoStart);pianoEl("pianoRetry").addEventListener("click",()=>{pianoStart()});pianoEl("pianoEndBack").addEventListener("click",()=>{pianoStop();pianoReset();showView("games")});
+pianoReset();
+/* ====================== FIN PIANO RUSH ====================== */
+
+
+
+/* ======================== EL ÚLTIMO TURNO: simulador de guardia ======================== */
+const ltEl=id=>document.getElementById(id);
+const LT_ROOMS=["Escenario Principal","Comedor","Almacén","Pasillo Izquierdo","Pasillo Derecho","Puerta Izquierda","Puerta Derecha"];
+const LT_PATHS=[[0,1,3,5],[0,2,4,6],[1,2,4,6]];
+let ltRunning=false,ltTimer=null,ltLastTick=0,ltElapsed=0,ltBattery=100,ltDifficulty=1,ltCameraOpen=false,ltSelectedCam=0,ltLeftClosed=false,ltRightClosed=false,ltLeftLight=false,ltRightLight=false,ltEntities=[],ltAudio=null,ltDecoyReady=true,ltDecoyTimer=null,ltBlackoutAt=0,ltEnd=false,ltStepCounter=0,ltLastAlert=0;
+function ltAudioContext(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!ltAudio)ltAudio=new AC();if(ltAudio.state==="suspended")ltAudio.resume();return ltAudio}catch(e){return null}}
+function ltTone(freq=180,duration=.12,type="square",volume=.08,slide=0){const c=ltAudioContext();if(!c)return;const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq+slide),t+duration);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+duration+.02)}
+function ltNoise(duration=.22,volume=.06){const c=ltAudioContext();if(!c)return;const n=Math.floor(c.sampleRate*duration),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=volume;s.connect(g);g.connect(c.destination);s.start()}
+function ltSound(kind){if(kind==="door"){ltTone(95,.24,"sawtooth",.12,-45);setTimeout(()=>ltTone(58,.18,"square",.08),120)}else if(kind==="steps"){[0,1,2].forEach(i=>setTimeout(()=>ltTone(65,.1,"triangle",.12,-18),i*190))}else if(kind==="low"){ltTone(880,.2,"sine",.07,-600);setTimeout(()=>ltTone(660,.2,"sine",.06,-500),260)}else if(kind==="attack"){ltNoise(.8,.22);ltTone(42,.8,"sawtooth",.2,-20)}else if(kind==="decoy"){ltTone(880,.12,"sine",.07,-200);setTimeout(()=>ltTone(520,.22,"sine",.08,-250),130)}}
+function ltPrepare(){
+ ltStop();ltRunning=false;ltEnd=false;ltElapsed=0;ltBattery=100;ltCameraOpen=false;ltSelectedCam=0;ltLeftClosed=false;ltRightClosed=false;ltLeftLight=false;ltRightLight=false;ltEntities=[];ltDecoyReady=true;ltBlackoutAt=0;ltLastAlert=0;
+ ltEl("ltSetup").hidden=false;ltEl("ltGame").hidden=true;ltEl("ltEndModal").style.display="none";ltEl("ltCameraToggle").textContent="📹 Abrir Cámaras";ltEl("ltCameras").classList.remove("open");ltEl("ltDecoy").disabled=true;ltEl("ltAlert").textContent="SISTEMA: Todo tranquilo. Escucha con atención.";ltEl("ltOfficeStatus").textContent="Sistemas en línea · Mantén la calma";
+ ltEl("ltLeftWindow").classList.remove("closed","threat");ltEl("ltRightWindow").classList.remove("closed","threat");
+ ltEl("ltLeftDoor").textContent="🔓 CERRAR PUERTA";ltEl("ltRightDoor").textContent="🔓 CERRAR PUERTA";ltEl("ltLeftLight").textContent="💡 LUZ PASILLO: APAGADA";ltEl("ltRightLight").textContent="💡 LUZ PASILLO: APAGADA";
+ ltUpdateHud();
+}
+function ltStart(){
+ if(ltRunning)return;ltDifficulty=Number(ltEl("ltDifficulty").value)||1;ltPrepare();ltDifficulty=Number(ltEl("ltDifficulty").value)||1;
+ const count=ltDifficulty===3?3:2;
+ ltEntities=Array.from({length:count},(_,i)=>({id:i,name:["SOMBRA","VIGILANTE","ERRANTE"][i],path:LT_PATHS[i],step:0,room:i===0?0:(i===1?1:2),nextMove:performance.now()+6500+Math.random()*4500,atDoor:0,retreatAt:0,active:true}));
+ if(ltDifficulty===1)ltEntities.forEach(e=>e.nextMove+=3500);
+ if(ltDifficulty===3)ltEntities.forEach(e=>e.nextMove-=1500);
+ ltRunning=true;ltLastTick=performance.now();ltElapsed=0;ltBattery=100;ltEl("ltSetup").hidden=true;ltEl("ltGame").hidden=false;ltEl("ltAlert").textContent="SISTEMA: Guardia iniciada. Revisa las cámaras.";ltRenderCameras();ltUpdateHud();ltTimer=requestAnimationFrame(ltFrame);
+}
+function ltStop(){
+ if(ltTimer){cancelAnimationFrame(ltTimer);ltTimer=null}if(ltDecoyTimer){clearTimeout(ltDecoyTimer);ltDecoyTimer=null}
+ ltRunning=false;if(ltAudio){try{ltAudio.close()}catch(e){}ltAudio=null}
+}
+function ltUpdateHud(){
+ const hour=Math.min(6,Math.floor(ltElapsed/25)),minute=Math.floor((ltElapsed%25)/25*60);
+ ltEl("ltClock").textContent=hour>=6?"6:00 AM":(hour===0?"12":String(hour))+":"+String(minute).padStart(2,"0")+" AM";
+ ltEl("ltBattery").textContent=hackerInfiniteLastTurn?"100%":Math.ceil(ltBattery)+"%";ltEl("ltBatteryBar").style.width=(hackerInfiniteLastTurn?100:ltBattery)+"%";
+ ltEl("ltBatteryBar").style.background=ltBattery<25&&!hackerInfiniteLastTurn?"#ff5a5f":"#06D6A0";
+ const drain=ltDrainRate(),bars=Math.max(1,Math.min(4,Math.ceil(drain/.075)));ltEl("ltDrainLabel").textContent=bars+"/4";ltEl("ltDrainBars").querySelectorAll("i").forEach((b,i)=>b.classList.toggle("on",i<bars));
+}
+function ltDrainRate(){return .10+(ltCameraOpen?.16:0)+(ltLeftLight?.22:0)+(ltRightLight?.22:0)+(ltLeftClosed?.18:0)+(ltRightClosed?.18:0)}
+function ltRoomName(room){return room>=5?(room===5?"Puerta Izquierda":"Puerta Derecha"):LT_ROOMS[room]}
+function ltCameraRoomMarkup(cam){
+ const scenes=[
+  `<div class="lt-curtain left"></div><div class="lt-curtain right"></div><i class="lt-bulb" style="left:28%"></i><i class="lt-bulb" style="left:68%"></i><div class="lt-stage"></div>`,
+  `<div class="lt-picture p1"></div><div class="lt-picture p2"></div><div class="lt-table t1"></div><div class="lt-table t2"></div><div class="lt-chair c1"></div><div class="lt-chair c2"></div>`,
+  `<div class="lt-shelf s1"></div><div class="lt-shelf s2"></div><i class="lt-box" style="left:8%;bottom:42px"></i><i class="lt-box" style="left:17%;bottom:42px"></i><i class="lt-box" style="left:12%;bottom:77px"></i><i class="lt-box" style="right:9%;bottom:42px"></i><i class="lt-box" style="right:17%;bottom:77px"></i>`,
+  `<div class="lt-hall-back"></div><div class="lt-hall-door d1"></div><div class="lt-hall-door d2"></div><i class="lt-hall-light"></i><i class="lt-hall-light" style="top:75px;width:24px"></i>`,
+  `<div class="lt-hall-back"></div><div class="lt-hall-door d1"></div><div class="lt-hall-door d2"></div><i class="lt-hall-light"></i><i class="lt-hall-light" style="top:75px;width:24px"></i>`
+ ];
+ const names=["ESCENARIO PRINCIPAL","COMEDOR","ALMACÉN","PASILLO IZQUIERDO","PASILLO DERECHO"];
+ return `<div class="lt-cam-scene"><div class="lt-scene-label">CAM ${cam+1} · ${names[cam]}</div>${scenes[cam]}<div class="lt-scene-floor"></div>`;
+}
+function ltRenderCameras(){
+ for(let i=0;i<5;i++){const here=ltEntities.filter(e=>e.active&&e.room===i);ltEl("ltCam"+i).textContent=here.length?here.map(e=>e.id===0?"♟":e.id===1?"☻":"♜").join(" "):"—"}
+ document.querySelectorAll(".lt-cam").forEach(b=>b.classList.toggle("active",Number(b.dataset.cam)===ltSelectedCam));
+ const occupants=ltEntities.filter(e=>e.active&&e.room===ltSelectedCam);
+ const entityMarkup=occupants.map(e=>`<div class="lt-scene-entity" role="img" aria-label="${e.name}"><span class="lt-entity-head"></span><span class="lt-entity-body"></span><small>${e.name}</small></div>`).join("");
+ ltEl("ltCameraFeed").innerHTML=ltCameraOpen?`${ltCameraRoomMarkup(ltSelectedCam)}${entityMarkup}${occupants.length?"":"<div class=\"lt-cam-empty\">HABITACIÓN VACÍA</div>"}</div>`:`<div class="lt-cam-scene" style="display:grid;place-items:center;background:#101c2a;color:#a8c1d7;font-weight:900;letter-spacing:1px">MONITOR EN ESPERA · ABRE LAS CÁMARAS</div>`;
+}
+function ltUpdateDoors(){
+ const left=ltEntities.some(e=>e.active&&e.room===5),right=ltEntities.some(e=>e.active&&e.room===6);
+ ltEl("ltLeftWindow").classList.toggle("closed",ltLeftClosed);ltEl("ltRightWindow").classList.toggle("closed",ltRightClosed);
+ ltEl("ltLeftWindow").classList.toggle("threat",left&&ltLeftLight&&!ltLeftClosed);ltEl("ltRightWindow").classList.toggle("threat",right&&ltRightLight&&!ltRightClosed);
+ ltEl("ltLeftDoor").textContent=ltLeftClosed?"🔒 ABRIR PUERTA":"🔓 CERRAR PUERTA";ltEl("ltRightDoor").textContent=ltRightClosed?"🔒 ABRIR PUERTA":"🔓 CERRAR PUERTA";
+ ltEl("ltLeftLight").textContent="💡 LUZ PASILLO: "+(ltLeftLight?"ENCENDIDA":"APAGADA");ltEl("ltRightLight").textContent="💡 LUZ PASILLO: "+(ltRightLight?"ENCENDIDA":"APAGADA");
+}
+function ltMoveEntities(now){
+ for(const e of ltEntities){if(!e.active||now<e.nextMove)continue;
+  if(e.room===5||e.room===6){
+   const closed=e.room===5?ltLeftClosed:ltRightClosed;
+   if(closed){if(!e.retreatAt)e.retreatAt=now+2100;if(now>=e.retreatAt){e.step=Math.max(0,e.step-1);e.room=e.path[e.step];e.atDoor=0;e.retreatAt=0;e.nextMove=now+5500;ltEl("ltAlert").textContent="PASOS: Algo se aleja de una de las puertas.";ltSound("steps")}else e.nextMove=now+450;continue}
+   ltEndGame(false,e.name+" ha entrado en la oficina.");return;
+  }
+  e.step=Math.min(e.path.length-1,e.step+1);e.room=e.path[e.step];e.nextMove=now+(ltDifficulty===1?8500:ltDifficulty===2?6500:4800)+Math.random()*2200;
+  if(e.room===5||e.room===6){ltEl("ltAlert").textContent="⚠ MOVIMIENTO CERCA DE UNA PUERTA. ¡REVISA LAS LUCES!";ltSound("steps");e.atDoor=now}
+ }
+}
+function ltFrame(now){
+ if(!ltRunning)return;const delta=Math.min(.1,(now-ltLastTick)/1000);ltLastTick=now;ltElapsed+=delta;
+ if(!hackerInfiniteLastTurn)ltBattery=Math.max(0,ltBattery-ltDrainRate()*delta);
+ if(ltBattery<=25&&ltBattery>0&&Math.floor(ltElapsed)%8===0&&Math.floor(ltElapsed)!==ltLastAlert){ltLastAlert=Math.floor(ltElapsed);ltSound("low");ltEl("ltAlert").textContent="⚠ BATERÍA CRÍTICA. Reduce el consumo."}
+ if(ltBattery<=0&&!ltBlackoutAt){ltBlackoutAt=now;ltCameraOpen=false;ltLeftLight=false;ltRightLight=false;ltLeftClosed=false;ltRightClosed=false;ltEl("ltCameras").classList.remove("open");ltEl("ltCameraToggle").textContent="📹 Abrir Cámaras";ltEl("ltAlert").textContent="⚠ SIN ENERGÍA. Todas las puertas se han abierto.";ltEl("ltOfficeStatus").textContent="SIN ENERGÍA · OSCURIDAD TOTAL";ltSound("low");ltUpdateDoors()}
+ if(ltBattery<=0&&now-ltBlackoutAt>6000){const near=ltEntities.find(e=>e.active&&(e.room===5||e.room===6));if(near){ltEndGame(false,near.name+" te encontró a oscuras.");return}}
+ ltMoveEntities(now);if(!ltRunning)return;
+ if(ltElapsed>=150){ltElapsed=150;ltUpdateHud();ltEndGame(true,"¡Has sobrevivido desde las 12:00 AM hasta las 6:00 AM!");return}
+ ltUpdateHud();ltUpdateDoors();ltRenderCameras();ltTimer=requestAnimationFrame(ltFrame);
+}
+function ltEndGame(win,message){
+ if(ltEnd)return;ltEnd=true;ltRunning=false;if(ltTimer){cancelAnimationFrame(ltTimer);ltTimer=null}
+ if(win){ltEl("ltEndTitle").textContent="¡6:00 AM!";ltEl("ltEndTitle").style.color="#06D6A0";ltSound("low")}else{ltEl("ltEndTitle").textContent="☠ TURNO TERMINADO";ltEl("ltEndTitle").style.color="#ff5a5f";ltSound("attack")}
+ ltEl("ltEndText").textContent=message;ltEl("ltEndModal").style.display="grid";
+}
+function ltDoor(side){if(!ltRunning||ltBattery<=0)return;const left=side==="left";if(left)ltLeftClosed=!ltLeftClosed;else ltRightClosed=!ltRightClosed;ltSound("door");ltUpdateDoors()}
+function ltLight(side){if(!ltRunning||ltBattery<=0)return;const left=side==="left";if(left)ltLeftLight=!ltLeftLight;else ltRightLight=!ltRightLight;ltTone(460,.07,"sine",.035);ltUpdateDoors()}
+function ltToggleCameras(){if(!ltRunning||ltBattery<=0)return;ltCameraOpen=!ltCameraOpen;ltEl("ltCameras").classList.toggle("open",ltCameraOpen);ltEl("ltCameraToggle").textContent=ltCameraOpen?"📹 Cerrar Cámaras":"📹 Abrir Cámaras";ltRenderCameras()}
+function ltSelectCamera(index){ltSelectedCam=index;ltRenderCameras()}
+function ltPlayDecoy(){
+ if(!ltRunning||!ltCameraOpen||!ltDecoyReady)return;ltDecoyReady=false;ltSound("decoy");
+ const target=ltEntities.filter(e=>e.active).sort((a,b)=>Math.abs(a.room-ltSelectedCam)-Math.abs(b.room-ltSelectedCam))[0];
+ if(target){target.room=ltSelectedCam;target.step=Math.max(0,target.path.indexOf(ltSelectedCam));target.nextMove=performance.now()+8500;ltEl("ltAlert").textContent="SEÑUELO: Una entidad ha cambiado su ruta hacia CAM "+(ltSelectedCam+1)+"."}
+ ltEl("ltDecoy").disabled=true;ltEl("ltDecoy").textContent="🔊 Señuelo disponible en 10s";
+ ltDecoyTimer=setTimeout(()=>{ltDecoyReady=true;ltEl("ltDecoy").disabled=false;ltEl("ltDecoy").textContent="🔊 Señuelo de Audio"},10000);
+ ltRenderCameras();
+}
+ltEl("ltStart").addEventListener("click",ltStart);
+ltEl("ltBack").addEventListener("click",()=>{ltStop();ltEl("ltEndModal").style.display="none";showView("games")});
+ltEl("ltLeftDoor").addEventListener("click",()=>ltDoor("left"));ltEl("ltRightDoor").addEventListener("click",()=>ltDoor("right"));
+ltEl("ltLeftLight").addEventListener("click",()=>ltLight("left"));ltEl("ltRightLight").addEventListener("click",()=>ltLight("right"));
+ltEl("ltCameraToggle").addEventListener("click",ltToggleCameras);
+document.querySelectorAll(".lt-cam").forEach(b=>b.addEventListener("click",()=>ltSelectCamera(Number(b.dataset.cam))));
+ltEl("ltDecoy").addEventListener("click",ltPlayDecoy);
+ltEl("ltRetry").addEventListener("click",()=>{ltEl("ltEndModal").style.display="none";ltPrepare();ltStart()});
+ltEl("ltEndBack").addEventListener("click",()=>{ltStop();ltEl("ltEndModal").style.display="none";showView("games")});
+ltPrepare();
+/* ====================== FIN EL ÚLTIMO TURNO ====================== */
+
+/* ======================== ESCAPE DEL BÚNKER · 8 PUZLES ALEATORIOS ======================== */
+const bkEl=id=>document.getElementById(id);
+let bkDuration=480,bkRemaining=480,bkTimer=null,bkLastTick=0,bkRunning=false,bkEnded=false,bkScore=0,bkSolved=new Set(),bkPuzzles=[],bkCurrent=0,bkHintUsed=new Set(),bkReflexTimer=null,bkReflexPos=0,bkReflexDir=1,bkReflexHits=0,bkReflexRunning=false,bkP6History=[];
+const bkNames=["Caja de Fusibles","Secuencia de Memoria","Presión de Válvulas","Cerradura Binaria","Frecuencia de Radio","Descifrador de Símbolos","Teclado Numérico","Compuerta Blindada"];
+const bkIcons=["⚡","🧠","◉","🎚️","📡","☢️","🔢","🚪"];
+const bkColors=["red","blue","yellow","green"];
+function bkFmt(n){n=Math.max(0,Math.ceil(n));return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")}
+function bkStopTimer(){bkRunning=false;if(bkTimer){clearInterval(bkTimer);bkTimer=null}bkStopReflex()}
+function bkTick(){if(!bkRunning||bkEnded)return;const now=Date.now(),delta=Math.min(1,(now-bkLastTick)/1000);bkLastTick=now;if(!hackerInfiniteBunker)bkRemaining=Math.max(0,bkRemaining-delta);bkEl("bkClock").textContent=hackerInfiniteBunker?"∞":bkFmt(bkRemaining);if(bkRemaining<=0&&!hackerInfiniteBunker)bkFinish(false)}
+function bkRand(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+function bkShuffle(a){return a.slice().sort(()=>Math.random()-.5)}
+function bkPrepare(){bkStopTimer();bkEnded=false;bkRunning=false;bkDuration=Number(bkEl("bkDifficulty").value)||480;bkRemaining=bkDuration;bkScore=0;bkSolved=new Set();bkHintUsed=new Set();bkCurrent=0;bkReflexHits=0;bkP6History=[];bkPuzzles=bkGeneratePuzzles();bkEl("bkSetup").hidden=false;bkEl("bkPlay").hidden=true;bkEl("bkEndModal").style.display="none";bkEl("bkClock").textContent=bkFmt(bkRemaining);bkEl("bkScore").textContent="0000";bkEl("bkProgress").textContent="0/8 Resueltos";bkEl("bkStatus").textContent="EN ESPERA";bkEl("bkPuzzleTag").textContent="EN ESPERA";bkEl("bkPuzzleBody").textContent="Inicia el protocolo para activar las estaciones.";bkEl("bkClueLog").textContent="Sin pistas solicitadas.";bkRenderStations()}
+function bkGeneratePuzzles(){
+ const wireTargets=bkShuffle([1,2,3,4]);
+ const simon=Array.from({length:5},()=>bkRand(0,3));
+ const a=bkRand(1,3),b=bkRand(1,3),c=bkRand(1,3),pressure=3*a+5*b-2*c;
+ const binary=Array.from({length:5},()=>bkRand(0,1));
+ const mhz=bkRand(88,107),khz=bkRand(10,99);
+ const symbols=bkShuffle(["☢️","⚡","🔑","🛡️"]);
+ const secret=String(bkRand(1000,9999));
+ const x=bkRand(2,9),y=bkRand(2,9),pin=String((x*y)+bkRand(10,60)).padStart(4,"0").slice(-4);
+ return [{wireTargets,simon,a,b,c,pressure,binary,mhz,khz,symbols,secret,x,y,pin,finalSeed:bkRand(0,1000)}];
+}
+function bkRenderStations(){const host=bkEl("bkStations");host.innerHTML="";for(let i=0;i<8;i++){const solved=bkSolved.has(i),locked=i===7&&bkSolved.size<7;const b=document.createElement("button");b.className="bk-zone"+(solved?" done":"")+(locked?" locked":"")+(i===7?" final":"");b.disabled=locked||bkEnded;b.innerHTML=`<span class="bk-num">${i+1}</span><span>${bkIcons[i]}</span><b>${bkNames[i]}</b><small>${solved?"RESUELTO ✓":locked?"REQUIERE 7/7":"ABRIR ESTACIÓN"}</small>`;b.addEventListener("click",()=>bkOpenPuzzle(i));host.appendChild(b)}}
+function bkStart(){if(bkRunning)return;bkPrepare();bkEl("bkSetup").hidden=true;bkEl("bkPlay").hidden=false;bkRunning=true;bkLastTick=Date.now();bkTimer=setInterval(bkTick,200);bkEl("bkStatus").textContent="PROTOCOLO ACTIVO";bkEl("bkClock").textContent=hackerInfiniteBunker?"∞":bkFmt(bkRemaining);bkRenderStations();bkOpenPuzzle(0)}
+function bkConsole(tag,html){bkEl("bkPuzzleTag").textContent=tag;bkEl("bkPuzzleBody").innerHTML=html}
+function bkFeedback(msg,good=false){const el=bkEl("bkPuzzleFeedback");if(el){el.textContent=msg;el.style.color=good?"#06D6A0":"#FFD166"}}
+function bkOpenPuzzle(i){if(!bkRunning||bkEnded||bkSolved.has(i)||(i===7&&bkSolved.size<7))return;bkCurrent=i;bkSimonToken++;bkStopReflex();const p=bkPuzzles[0];bkEl("bkPuzzleTag").textContent=`ESTACIÓN ${i+1} / 8`;
+ if(i===0){const colors=bkShuffle(bkColors);bkConsole("1 · CAJA DE FUSIBLES",`<div class="bk-puzzle-copy">Conecta cada cable a su terminal correcto. El voltaje impreso en el plano indica el número de terminal de cada color.</div><div class="bk-puzzle-note">PLANO DE VOLTAJE: ${colors.map((c,j)=>`${c.toUpperCase()} = ${p.wireTargets[bkColors.indexOf(c)]}V`).join(" · ")}</div><div class="bk-puzzle-body" id="bkWireInputs">${bkColors.map(c=>`<label style="display:inline-grid;gap:5px;margin:6px;color:#fff;font-weight:900">${c.toUpperCase()}<select id="wire-${c}"><option value="">Terminal</option>${[1,2,3,4].map(n=>`<option value="${n}">T-${n}</option>`).join("")}</select></label>`).join("")}<div class="bk-puzzle-actions"><button onclick="bkCheckWires()">Conectar cables</button></div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback"></div></div>`)}
+ if(i===1){bkConsole("2 · SECUENCIA DE MEMORIA",`<div class="bk-puzzle-copy">Memoriza el patrón de cinco luces y repítelo en el mismo orden. Pulsa «Mostrar patrón» para observarlo.</div><div class="bk-puzzle-actions"><button onclick="bkShowSimon()">▶ Mostrar patrón</button></div><div class="bk-puzzle-grid">${bkColors.map((c,j)=>`<button class="bk-simon-light ${c}" data-simon="${j}" onclick="bkSimonTap(${j})" aria-label="Luz ${c}">${["●","●","●","●"][j]}</button>`).join("")}</div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback">Patrón oculto.</div>`)}
+ if(i===2){bkConsole("3 · PRESIÓN DE VÁLVULAS",`<div class="bk-puzzle-copy">Gira las tres válvulas el número de veces indicado. Cada vuelta modifica la presión: A +3 PSI, B +5 PSI y C −2 PSI. Ajusta hasta alcanzar exactamente el objetivo.</div><div class="bk-puzzle-note">MANÓMETRO OBJETIVO: ${p.pressure} PSI</div><div class="bk-puzzle-body">${[["A · +3", "bkValveA"],["B · +5","bkValveB"],["C · −2","bkValveC"]].map(([l,id])=>`<label style="display:inline-grid;gap:5px;margin:6px;color:#fff">${l}<input type="number" id="${id}" min="0" max="9" value="0"></label>`).join("")}<div class="bk-puzzle-actions"><button onclick="bkCheckPressure()">Fijar presión</button></div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback">Presión actual: 0 PSI</div></div>`)}
+ if(i===3){bkConsole("4 · CERRADURA BINARIA",`<div class="bk-puzzle-copy">Activa o desactiva las cinco palancas para igualar el plano de ingeniería. Verde = ON, gris = OFF.</div><div class="bk-puzzle-note">PLANO OBJETIVO: ${p.binary.map(v=>v?"🟢":"⚫").join(" ")}</div><div class="bk-puzzle-grid">${p.binary.map((_,j)=>`<button id="bkBit${j}" data-bit="0" onclick="bkToggleBit(${j})">OFF</button>`).join("")}</div><div class="bk-puzzle-actions"><button onclick="bkCheckBits()">Validar patrón</button></div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback"></div>`)}
+ if(i===4){bkConsole("5 · FRECUENCIA DE RADIO",`<div class="bk-puzzle-copy">Sintoniza la señal de emergencia. Mueve los dos diales hasta alinear MHz y kHz con la frecuencia objetivo.</div><div class="bk-puzzle-note">SEÑAL OBJETIVO: ${p.mhz}.${String(p.khz).padStart(2,"0")} MHz</div><div class="bk-puzzle-body"><label>MHz <input type="range" id="bkMHz" min="88" max="107" value="98" oninput="bkEl('bkMHzVal').textContent=this.value"></label> <b id="bkMHzVal">98</b><br><label>kHz <input type="range" id="bkKHz" min="10" max="99" value="50" oninput="bkEl('bkKHzVal').textContent=this.value"></label> <b id="bkKHzVal">50</b><div class="bk-puzzle-actions"><button onclick="bkCheckRadio()">Fijar frecuencia</button></div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback"></div></div>`)}
+ if(i===5){bkConsole("6 · DESCIFRADOR DE SÍMBOLOS",`<div class="bk-puzzle-copy">Elige 4 símbolos y pulsa Comprobar. Usa las pistas de cada intento para deducir el orden exacto.</div><div class="bk-puzzle-note">PISTA A: ${bkMasterClue(p.symbols,["☢️","⚡","🔑","🛡️"])}<br>PISTA B: ${bkMasterClue(p.symbols,bkShuffle(["☢️","⚡","🔑","🛡️"]))}</div><div class="bk-puzzle-grid" id="bkSymbolTiles">${["☢️","⚡","🔑","🛡️"].map((sym,j)=>`<button data-sym="${sym}" onclick="bkCycleSymbol(${j})">${sym}</button>`).join("")}</div><div class="bk-puzzle-actions"><button onclick="bkCheckSymbols()">Comprobar</button></div><div id="p6History" class="p6-history" aria-live="polite"><b class="p6-history-title">HISTORIAL DE INTENTOS</b><div class="p6-history-empty">Todavía no has comprobado ninguna combinación.</div></div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback"></div>`);window.bkSymbolOrder=["☢️","⚡","🔑","🛡️"];bkRenderP6History()}
+ if(i===6){bkConsole("7 · TECLADO NUMÉRICO",`<div class="bk-puzzle-copy">Resuelve la operación de la pantalla para obtener el PIN de cuatro dígitos. Introduce el resultado en el teclado.</div><div class="bk-puzzle-note">CÁLCULO: (${p.x} × ${p.y}) + ${Number(p.pin)-p.x*p.y} = ?<br>PIN DE SEGURIDAD: 4 DÍGITOS</div><div class="bk-puzzle-body"><input id="bkPinInput" maxlength="4" inputmode="numeric" placeholder="PIN" style="letter-spacing:6px;width:130px"><div class="bk-puzzle-grid">${[1,2,3,4,5,6,7,8,9,"⌫",0,"✓"].map(k=>`<button onclick="bkPinKey('${k}')">${k}</button>`).join("")}</div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback"></div></div>`)}
+ if(i===7){bkConsole("8 · COMPUERTA BLINDADA FINAL",`<div class="bk-puzzle-copy">Los siete sistemas anteriores están liberados. Detén el marcador dentro de la franja verde tres veces seguidas para sincronizar los cerrojos hidráulicos.</div><div class="bk-puzzle-note">SINCRONIZACIONES: <b id="bkReflexCount">0 / 3</b></div><div class="bk-reflex-track"><i class="bk-reflex-marker" id="bkReflexMarker"></i></div><div class="bk-puzzle-actions"><button id="bkReflexStart" onclick="bkReflexStart()">▶ Iniciar barra</button><button id="bkReflexStop" onclick="bkReflexStopHit()" disabled>⏹ DETENER</button></div><div class="bk-puzzle-feedback" id="bkPuzzleFeedback">Pulsa iniciar y detén el marcador dentro de la zona verde central.</div>`)}
+}
+function bkMasterClue(secret,guess){let exact=0,misplaced=0;const remaining={};secret.forEach((v,i)=>{if(v===guess[i])exact++;else remaining[v]=(remaining[v]||0)+1});guess.forEach((v,i)=>{if(v!==secret[i]&&remaining[v]){misplaced++;remaining[v]--}});return `${guess.join(" ")} → ${exact} correcto(s) en posición · ${misplaced} en lugar incorrecto`}
+function bkSolvedOne(i){if(bkSolved.has(i))return;bkSolved.add(i);bkScore+=150+Math.max(0,Math.ceil(bkRemaining))*2;bkEl("bkScore").textContent=String(bkScore).padStart(4,"0");bkEl("bkProgress").textContent=`${bkSolved.size}/8 Resueltos`;bkEl("bkStatus").textContent=bkSolved.size===8?"TODOS LOS SISTEMAS LIBERADOS":"SISTEMAS RESTAURADOS";bkRenderStations();if(bkSolved.size===8){bkFinish(true);return}if(i===5){bkConsole("SISTEMA DESBLOQUEADO",`<div class="bk-puzzle-copy">¡Correcto! Descifrador de Símbolos resuelto con 4 exactos. Progreso: ${bkSolved.size}/8.</div><div id="p6History" class="p6-history" aria-live="polite"></div>`);bkRenderP6History();return}bkConsole("SISTEMA DESBLOQUEADO",`<div class="bk-puzzle-copy">¡Correcto! Estación ${i+1} liberada. Progreso: ${bkSolved.size}/8. Selecciona otra estación.</div>`)}
+function bkCheckWires(){const p=bkPuzzles[0],ok=bkColors.every(c=>Number(bkEl("wire-"+c).value)===p.wireTargets[bkColors.indexOf(c)]);if(ok)bkSolvedOne(0);else bkFeedback("Conexión incorrecta. Comprueba los voltajes del plano.")}
+let bkSimonInput=[],bkSimonReady=false,bkSimonToken=0;
+function bkShowSimon(){const seq=bkPuzzles[0].simon;bkSimonInput=[];bkSimonReady=false;const token=++bkSimonToken;bkFeedback("Observa las luces parpadeantes...");let step=0;const flash=()=>{if(token!==bkSimonToken||bkCurrent!==1||!bkRunning)return;if(step>=seq.length){bkSimonReady=true;bkFeedback("Ahora repite las cinco luces en orden.");return}const btn=document.querySelector(`[data-simon="${seq[step]}"]`);if(btn){btn.style.filter="brightness(1.9) saturate(1.5)";btn.style.transform="scale(1.08)";setTimeout(()=>{btn.style.filter="";btn.style.transform="";step++;setTimeout(flash,180)},320)}else{step++;setTimeout(flash,180)}};flash()}
+function bkSimonTap(n){if(!bkSimonReady||bkSolved.has(1))return;bkSimonInput.push(n);const seq=bkPuzzles[0].simon;if(seq[bkSimonInput.length-1]!==n){bkSimonInput=[];bkFeedback("Secuencia incorrecta. Vuelve a mostrar el patrón.");bkSimonReady=false;return}if(bkSimonInput.length===5){bkSimonReady=false;bkSolvedOne(1)}else bkFeedback(`Correcto: ${bkSimonInput.length}/5`)}
+function bkCheckPressure(){const p=bkPuzzles[0],a=Number(bkEl("bkValveA").value),b=Number(bkEl("bkValveB").value),c=Number(bkEl("bkValveC").value),v=3*a+5*b-2*c;if(v===p.pressure)bkSolvedOne(2);else bkFeedback(`Manómetro: ${v} PSI · Objetivo: ${p.pressure} PSI. Ajusta las vueltas.`)}
+function bkToggleBit(i){const b=bkEl("bkBit"+i),v=b.dataset.bit==="1"?"0":"1";b.dataset.bit=v;b.textContent=v==="1"?"ON":"OFF";b.classList.toggle("selected",v==="1");b.style.background=v==="1"?"#06D6A0":"#dce4e8"}
+function bkCheckBits(){const target=bkPuzzles[0].binary,got=target.map((_,i)=>Number(bkEl("bkBit"+i).dataset.bit));if(target.every((v,i)=>v===got[i]))bkSolvedOne(3);else bkFeedback("Patrón no coincide. Compara cada palanca con el plano verde.")}
+function bkCheckRadio(){const p=bkPuzzles[0];if(Number(bkEl("bkMHz").value)===p.mhz&&Number(bkEl("bkKHz").value)===p.khz)bkSolvedOne(4);else bkFeedback("Señal desalineada. Ajusta ambos diales con precisión.")}
+function bkCycleSymbol(i){const syms=["☢️","⚡","🔑","🛡️"],arr=window.bkSymbolOrder,idx=syms.indexOf(arr[i]);arr[i]=syms[(idx+1)%4];const btn=bkEl("bkSymbolTiles").children[i];btn.textContent=arr[i]}
+function bkScoreSymbolGuess(secret,guess){
+ let exact=0;const secretLeft={},guessLeft={};
+ for(let i=0;i<4;i++){
+  if(guess[i]===secret[i]){exact++;continue}
+  secretLeft[secret[i]]=(secretLeft[secret[i]]||0)+1;
+  guessLeft[guess[i]]=(guessLeft[guess[i]]||0)+1;
+ }
+ let misplaced=0;
+ for(const sym of Object.keys(secretLeft))misplaced+=Math.min(secretLeft[sym],guessLeft[sym]||0);
+ return {exact,misplaced};
+}
+function bkRenderP6History(){
+ const host=bkEl("p6History");if(!host)return;
+ host.innerHTML='<b class="p6-history-title">HISTORIAL DE INTENTOS</b>';
+ if(!bkP6History.length){const empty=document.createElement("div");empty.className="p6-history-empty";empty.textContent="Todavía no has comprobado ninguna combinación.";host.appendChild(empty);return}
+ bkP6History.forEach((attempt,index)=>{
+  const row=document.createElement("div");row.className="p6-history-row";
+  const number=document.createElement("b");number.className="p6-attempt-number";number.textContent=`#${index+1}`;
+  const symbols=document.createElement("span");symbols.className="p6-attempt-symbols";symbols.textContent=attempt.guess.join(" ");
+  const exact=document.createElement("span");exact.className="p6-result exact";exact.textContent=`🟩 Exactos: ${attempt.exact}`;
+  const misplaced=document.createElement("span");misplaced.className="p6-result misplaced";misplaced.textContent=`🟨 Desordenados: ${attempt.misplaced}`;
+  row.append(number,symbols,exact,misplaced);host.appendChild(row);
+ });
+}
+function bkCheckSymbols(){
+ if(!bkRunning||bkEnded||bkSolved.has(5))return;
+ const guess=window.bkSymbolOrder.slice(0,4),result=bkScoreSymbolGuess(bkPuzzles[0].symbols,guess);
+ bkP6History.push({guess,exact:result.exact,misplaced:result.misplaced});
+ bkRenderP6History();
+ if(result.exact===4){bkSolvedOne(5);return}
+ bkFeedback(`Intento registrado: ${result.exact} exactos y ${result.misplaced} desordenados. Revisa el historial para ajustar el orden.`);
+}
+function bkPinKey(k){const input=bkEl("bkPinInput");if(k==="⌫")input.value=input.value.slice(0,-1);else if(k==="✓"){if(input.value===bkPuzzles[0].pin)bkSolvedOne(6);else bkFeedback("PIN incorrecto. Revisa la operación y vuelve a intentarlo.")}else if(input.value.length<4)input.value+=k}
+function bkReflexStart(){if(bkReflexRunning)return;bkReflexRunning=true;bkReflexPos=0;bkReflexDir=1;bkEl("bkReflexStart").disabled=true;bkEl("bkReflexStop").disabled=false;bkReflexTimer=setInterval(()=>{bkReflexPos+=bkReflexDir*2.2;if(bkReflexPos>=98){bkReflexPos=98;bkReflexDir=-1}if(bkReflexPos<=0){bkReflexPos=0;bkReflexDir=1}bkEl("bkReflexMarker").style.left=bkReflexPos+"%"},24)}
+function bkStopReflex(){bkReflexRunning=false;if(bkReflexTimer){clearInterval(bkReflexTimer);bkReflexTimer=null}}
+function bkReflexStopHit(){if(!bkReflexRunning)return;bkStopReflex();bkEl("bkReflexStart").disabled=false;bkEl("bkReflexStop").disabled=true;if(bkReflexPos>=40&&bkReflexPos<=60){bkReflexHits++;bkEl("bkReflexCount").textContent=bkReflexHits+" / 3";bkFeedback("¡Sincronización perfecta!",true);if(bkReflexHits===3){bkSolvedOne(7);return}}else{bkReflexHits=0;bkEl("bkReflexCount").textContent="0 / 3";bkFeedback("Fuera de zona. La racha vuelve a cero.")}}
+function bkHint(){if(!bkRunning||bkEnded)return;if(!hackerInfiniteBunker)bkRemaining=Math.max(0,bkRemaining-20);bkEl("bkClock").textContent=hackerInfiniteBunker?"∞":bkFmt(bkRemaining);const hints=["Los cuatro voltajes del plano corresponden directamente al terminal del mismo número.","Memoriza las cinco luces en orden; si fallas, vuelve a mostrar el patrón.","Calcula la presión con 3×A + 5×B − 2×C. Prueba valores pequeños de válvulas.","Cada palanca debe coincidir exactamente con su luz del plano: ON para verde y OFF para apagada.","Ambos diales deben coincidir con la frecuencia objetivo, incluidos los dos dígitos kHz.","Compara los símbolos y las pistas: distingue los que están en posición correcta de los que están en otro lugar.","Resuelve la multiplicación y suma mostradas; introduce el resultado con cuatro dígitos.","La franja verde ocupa el centro de la barra. Detén el marcador allí tres veces consecutivas."];const msg=hints[bkCurrent];const wrap=bkEl("bkClueLog");if(wrap.textContent.includes("Sin pistas"))wrap.innerHTML="";const d=document.createElement("div");d.className="bk-clue-entry";d.textContent=`ESTACIÓN ${bkCurrent+1}: ${msg}`;wrap.appendChild(d);if(bkRemaining<=0&&!hackerInfiniteBunker)bkFinish(false)}
+function bkFinish(win){if(bkEnded)return;bkEnded=true;bkStopTimer();const time=Math.ceil(bkRemaining),score=win?bkScore+time*10:bkScore;bkEl("bkEndTitle").textContent=win?"¡ESCAPE COMPLETADO!":"¡OXÍGENO AGOTADO!";bkEl("bkEndText").textContent=win?"Has liberado los ocho sistemas y escapado del búnker.":"El oxígeno se agotó antes de liberar la compuerta. Puedes intentarlo de nuevo.";bkEl("bkFinalTime").textContent=hackerInfiniteBunker?"∞":bkFmt(time);bkEl("bkFinalScore").textContent=String(score).padStart(4,"0");bkEl("bkEndModal").style.display="grid"}
+bkEl("bkStart").addEventListener("click",bkStart);bkEl("bkBack").addEventListener("click",()=>{bkStopTimer();bkEl("bkEndModal").style.display="none";showView("games")});bkEl("bkRetry").addEventListener("click",()=>{bkPrepare();bkEl("bkSetup").hidden=false;bkEl("bkPlay").hidden=true;bkEl("bkEndModal").style.display="none"});bkEl("bkEndBack").addEventListener("click",()=>{bkStopTimer();bkEl("bkEndModal").style.display="none";showView("games")});bkEl("bkHint").addEventListener("click",bkHint);bkEl("bkDifficulty").addEventListener("change",()=>{bkDuration=Number(bkEl("bkDifficulty").value);bkRemaining=bkDuration;bkEl("bkClock").textContent=bkFmt(bkRemaining)});bkPrepare();
+
+/* Easter Egg: Código Konami global y terminal de privilegios. */
+const konamiSequence=["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
+let konamiProgress=0,logoTapTimes=[];
+const hackerModal=document.getElementById("hackerModal");
+function hackerUnlockSound(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC();if(ctx.state==="suspended")ctx.resume();const notes=[523.25,659.25,783.99,1046.5];notes.forEach((freq,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime+i*.095;osc.type="square";osc.frequency.setValueAtTime(freq,t);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.12,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+.16);osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.18)});setTimeout(()=>ctx.close(),850)}catch(e){}}
+let hackerInfiniteBunker=false;
+let hackerTriviaAnswers=false;
+function hackerOpen(){hackerUnlockSound();hackerModal.classList.add("open");hackerModal.setAttribute("aria-hidden","false");document.getElementById("hackInfiniteChef").checked=hackerInfiniteChef;document.getElementById("hackInfinitePiano").checked=hackerInfinitePiano;document.getElementById("hackInfiniteLastTurn").checked=hackerInfiniteLastTurn;document.getElementById("hackInfiniteBunker").checked=hackerInfiniteBunker;document.getElementById("hackTriviaAnswers").checked=hackerTriviaAnswers;document.getElementById("hackerSecretInput").focus()}
+function hackerClose(){hackerModal.classList.remove("open");hackerModal.setAttribute("aria-hidden","true")}
+document.addEventListener("keydown",e=>{const key=e.key.length===1?e.key.toLowerCase():e.key;const expected=konamiSequence[konamiProgress];if(key===expected){konamiProgress++;if(konamiProgress===konamiSequence.length){konamiProgress=0;hackerOpen()}}else{konamiProgress=key===konamiSequence[0]?1:0}} ,true);
+document.getElementById("logoHome").addEventListener("click",()=>{const now=Date.now();logoTapTimes=logoTapTimes.filter(t=>now-t<1800);logoTapTimes.push(now);if(logoTapTimes.length>=7){logoTapTimes=[];hackerOpen()}});
+document.getElementById("hackerClose").addEventListener("click",hackerClose);
+hackerModal.addEventListener("click",e=>{if(e.target===hackerModal)hackerClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&hackerModal.classList.contains("open"))hackerClose()});
+document.getElementById("hackInfiniteChef").addEventListener("change",e=>{hackerInfiniteChef=e.target.checked;if(hackerInfiniteChef){chefRemaining=300000;chefLastTick=Date.now()}else{chefRemaining=300000;chefLastTick=Date.now()}chefUpdateHud();});
+document.getElementById("hackInfinitePiano").addEventListener("change",e=>{hackerInfinitePiano=e.target.checked});
+document.getElementById("hackInfiniteLastTurn").addEventListener("change",e=>{hackerInfiniteLastTurn=e.target.checked;if(hackerInfiniteLastTurn&&ltRunning){ltBattery=100;ltUpdateHud()}});
+document.getElementById("hackInfiniteBunker").addEventListener("change",e=>{hackerInfiniteBunker=e.target.checked;});
+document.getElementById("hackTriviaAnswers").addEventListener("change",e=>{hackerTriviaAnswers=e.target.checked;if(triviaRunning&&!triviaAnswered)triviaRenderAnswers();});
+try{secretCodeUnlocked=localStorage.getItem("pixelbox-secret-code-v1")==="true"}catch(e){}
+function refreshSecretBadge(){document.getElementById("secretBadge").classList.toggle("unlocked",secretCodeUnlocked)}
+refreshSecretBadge();
+document.getElementById("hackerRunCode").addEventListener("click",()=>{const value=document.getElementById("hackerSecretInput").value.trim();const msg=document.getElementById("hackerCodeMessage");if(value.normalize("NFC")==="VamosPerú".normalize("NFC")){secretCodeUnlocked=true;try{localStorage.setItem("pixelbox-secret-code-v1","true")}catch(e){}refreshSecretBadge();msg.textContent='✅ CÓDIGO "VamosPerú" ACEPTADO — Privilegio secreto activado (Función misteriosa desbloqueada para futuras actualizaciones)';msg.className="hacker-code-message good"}else{msg.textContent="❌ ACCESO DENEGADO — Código inválido";msg.className="hacker-code-message bad"}});
+document.getElementById("hackerSecretInput").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("hackerRunCode").click()});
+
+
+
+/* ======================== TRIVIA EXPRÉS · CONCURSO RÁPIDO ======================== */
+const triviaBank=[
+// Videojuegos y Tecnología (16)
+{c:"tech",q:"¿Qué compañía creó la saga The Legend of Zelda?",o:["Nintendo","SEGA","Sony","Capcom"],a:0},
+{c:"tech",q:"¿En qué año se lanzó la primera PlayStation en Japón?",o:["1990","1994","1998","2001"],a:1},
+{c:"tech",q:"¿Cómo se llama el protagonista silencioso de la saga Portal?",o:["Alyx Vance","Jill Valentine","Chell","Lara Croft"],a:2},
+{c:"tech",q:"¿Qué significa CPU?",o:["Central Processing Unit","Computer Power Utility","Core Program Upload","Central Pixel Unit"],a:0},
+{c:"tech",q:"¿Cuál de estos juegos popularizó el género battle royale a gran escala en 2017?",o:["Tetris","Fortnite Battle Royale","The Sims","Half-Life"],a:1},
+{c:"tech",q:"¿Qué estudio desarrolló Minecraft originalmente?",o:["Valve","Mojang","Rockstar","Bungie"],a:1},
+{c:"tech",q:"¿Cuál es la moneda ficticia habitual de la saga Pokémon?",o:["Gils","Zennys","Pokédólares","Simoleones"],a:2},
+{c:"tech",q:"¿Qué lenguaje se ejecuta de forma nativa en los navegadores web?",o:["JavaScript","C++","Swift","Rust"],a:0},
+{c:"tech",q:"¿Qué empresa fabrica la consola Xbox?",o:["Nintendo","Microsoft","Sony","Atari"],a:1},
+{c:"tech",q:"En videojuegos, ¿qué significa NPC?",o:["New Player Challenge","Network Play Code","Non-Player Character","Next Power Combo"],a:2},
+{c:"tech",q:"¿Qué saga tiene como reino principal Hyrule?",o:["Final Fantasy","The Legend of Zelda","Elden Ring","Metroid"],a:1},
+{c:"tech",q:"¿Qué dispositivo convierte señales digitales en una imagen para el monitor?",o:["Tarjeta gráfica","Micrófono","Router","Disipador"],a:0},
+{c:"tech",q:"¿Cuál fue la primera consola doméstica de Nintendo?",o:["Nintendo 64","GameCube","Color TV-Game","Wii"],a:2},
+{c:"tech",q:"¿Qué significa la sigla URL?",o:["Universal Render Link","Uniform Resource Locator","User Route Line","Unified Reference List"],a:1},
+{c:"tech",q:"¿Qué personaje de videojuego es conocido por recoger anillos dorados?",o:["Crash Bandicoot","Kirby","Sonic","Donkey Kong"],a:2},
+{c:"tech",q:"¿Qué protocolo se usa principalmente para cargar páginas web seguras?",o:["FTP","HTTPS","SMTP","Bluetooth"],a:1},
+// Geografía e Historia (16)
+{c:"geo",q:"¿Cuál es la capital constitucional de Bolivia?",o:["La Paz","Sucre","Santa Cruz","Cochabamba"],a:1},
+{c:"geo",q:"¿Qué antigua ciudad inca se encuentra en la región Cusco?",o:["Chan Chan","Caral","Machu Picchu","Kuélap"],a:2},
+{c:"geo",q:"¿Qué océano baña la costa del Perú?",o:["Atlántico","Índico","Ártico","Pacífico"],a:3},
+{c:"geo",q:"¿En qué año declaró el Perú su independencia?",o:["1810","1821","1824","1830"],a:1},
+{c:"geo",q:"¿Cuál es el río más caudaloso del mundo?",o:["Nilo","Yangtsé","Amazonas","Misisipi"],a:2},
+{c:"geo",q:"¿En qué continente se encuentra el desierto del Sahara?",o:["Asia","África","Oceanía","América"],a:1},
+{c:"geo",q:"¿Qué cultura precolombina trazó las famosas líneas del desierto de Ica y Nazca?",o:["Moche","Chavín","Nazca","Wari"],a:2},
+{c:"geo",q:"¿Cuál es el país más extenso del mundo por superficie?",o:["Canadá","China","Estados Unidos","Rusia"],a:3},
+{c:"geo",q:"¿Qué cordillera atraviesa gran parte de Sudamérica?",o:["Alpes","Andes","Himalaya","Rocosas"],a:1},
+{c:"geo",q:"¿En qué ciudad peruana se encuentra la fortaleza de Sacsayhuamán?",o:["Arequipa","Lima","Cusco","Trujillo"],a:2},
+{c:"geo",q:"¿Qué civilización construyó las pirámides de Guiza?",o:["Griega","Egipcia","Romana","Maya"],a:1},
+{c:"geo",q:"¿Cuál es la capital de Japón?",o:["Kioto","Osaka","Tokio","Hiroshima"],a:2},
+{c:"geo",q:"¿Qué país europeo tiene forma de bota?",o:["Grecia","Italia","Portugal","Croacia"],a:1},
+{c:"geo",q:"¿En qué año llegó Cristóbal Colón a América?",o:["1492","1500","1453","1519"],a:0},
+{c:"geo",q:"¿Cuál es la montaña más alta del mundo sobre el nivel del mar?",o:["K2","Aconcagua","Everest","Kilimanjaro"],a:2},
+{c:"geo",q:"¿Qué lago comparten Perú y Bolivia?",o:["Lago Victoria","Lago Titicaca","Lago Baikal","Lago Maracaibo"],a:1},
+// Ciencia y Cultura General (16)
+{c:"science",q:"¿Qué planeta es conocido como el planeta rojo?",o:["Venus","Marte","Júpiter","Mercurio"],a:1},
+{c:"science",q:"¿Cuál es el símbolo químico del oro?",o:["Ag","Fe","Au","Go"],a:2},
+{c:"science",q:"¿Cuántos huesos tiene normalmente el cuerpo humano adulto?",o:["186","206","226","306"],a:1},
+{c:"science",q:"¿Qué gas absorben principalmente las plantas durante la fotosíntesis?",o:["Oxígeno","Nitrógeno","Dióxido de carbono","Helio"],a:2},
+{c:"science",q:"¿Cuál es el órgano más grande del cuerpo humano?",o:["Hígado","Piel","Pulmón","Cerebro"],a:1},
+{c:"science",q:"¿A qué temperatura hierve el agua pura al nivel del mar?",o:["50 °C","90 °C","100 °C","120 °C"],a:2},
+{c:"science",q:"¿Qué científico formuló la teoría de la relatividad?",o:["Isaac Newton","Albert Einstein","Marie Curie","Galileo Galilei"],a:1},
+{c:"science",q:"¿Cuál es el mamífero más grande que existe?",o:["Elefante africano","Tiburón ballena","Ballena azul","Jirafa"],a:2},
+{c:"science",q:"¿Qué vitamina produce la piel con ayuda de la luz solar?",o:["Vitamina A","Vitamina C","Vitamina D","Vitamina K"],a:2},
+{c:"science",q:"¿Cuántos lados tiene un dodecágono?",o:["10","11","12","20"],a:2},
+{c:"science",q:"¿Qué instrumento registra los movimientos sísmicos?",o:["Barómetro","Sismógrafo","Termómetro","Anemómetro"],a:1},
+{c:"science",q:"¿Cuál es el idioma con más hablantes nativos del mundo?",o:["Inglés","Español","Hindi","Chino mandarín"],a:3},
+{c:"science",q:"¿Qué parte de la célula contiene la mayor parte del ADN?",o:["Núcleo","Membrana","Citoplasma","Ribosoma"],a:0},
+{c:"science",q:"¿Qué fuerza nos mantiene sobre la superficie terrestre?",o:["Magnetismo","Gravedad","Fricción","Electricidad"],a:1},
+{c:"science",q:"¿Qué artista pintó La noche estrellada?",o:["Pablo Picasso","Claude Monet","Vincent van Gogh","Salvador Dalí"],a:2},
+{c:"science",q:"¿Cuántos minutos tarda aproximadamente la luz del Sol en llegar a la Tierra?",o:["8 minutos","1 minuto","30 minutos","60 minutos"],a:0}
+,
+
+// Banco ampliado: 20 preguntas adicionales por categoría (60 nuevas)
+{c:"tech",q:"¿Qué empresa desarrolló el sistema operativo Android inicialmente?",o:["Android Inc.","Nokia", "IBM", "Adobe"],a:0},
+{c:"tech",q:"¿Qué saga de videojuegos incluye la región de Johto?",o:["Final Fantasy","Pokémon","The Elder Scrolls","Monster Hunter"],a:1},
+{c:"tech",q:"¿Qué significa la sigla RAM?",o:["Read Access Memory","Random Access Memory","Rapid Action Module","Remote Allocation Machine"],a:1},
+{c:"tech",q:"¿Qué compañía creó la consola Mega Drive o Genesis?",o:["Atari","SEGA","Nintendo","NEC"],a:1},
+{c:"tech",q:"¿Cuál es el nombre del erizo azul protagonista de SEGA?",o:["Tails","Knuckles","Sonic","Shadow"],a:2},
+{c:"tech",q:"¿Qué lenguaje se utiliza principalmente para dar estilos a páginas web?",o:["CSS","SQL","C","Bash"],a:0},
+{c:"tech",q:"¿Qué compañía desarrolló el videojuego The Witcher 3?",o:["Ubisoft","CD Projekt Red","Bethesda","BioWare"],a:1},
+{c:"tech",q:"¿Qué significa la sigla GPU?",o:["General Processing Utility","Graphics Processing Unit","Global Program Unit","Graphical Power Utility"],a:1},
+{c:"tech",q:"¿Qué bloque de Minecraft permite fabricar objetos mediante una cuadrícula?",o:["Horno","Mesa de trabajo","Yunque","Atril"],a:1},
+{c:"tech",q:"¿Cuál fue el primer satélite artificial de la Tierra?",o:["Explorer 1","Sputnik 1","Vostok 1","Luna 2"],a:1},
+{c:"tech",q:"¿Qué empresa creó el sistema operativo Windows?",o:["Apple","Microsoft","Google","IBM"],a:1},
+{c:"tech",q:"¿Qué personaje de Nintendo es el hermano de Mario?",o:["Wario","Luigi","Toad","Yoshi"],a:1},
+{c:"tech",q:"¿Qué significa la letra 'S' en la sigla HTTPS?",o:["Simple","Secure","System","Server"],a:1},
+{c:"tech",q:"¿Qué videojuego tiene como escenario la isla ficticia de Tsushima?",o:["Sekiro","Ghost of Tsushima","Nioh","Assassin’s Creed Valhalla"],a:1},
+{c:"tech",q:"¿Qué dispositivo se utiliza para dirigir el tráfico entre redes informáticas?",o:["Router","Escáner","Monitor","Teclado"],a:0},
+{c:"tech",q:"¿Qué estudio creó la serie de videojuegos Halo originalmente?",o:["Bungie","Insomniac Games","Naughty Dog","Rare"],a:0},
+{c:"tech",q:"¿Qué formato de imagen admite transparencia y compresión sin pérdida?",o:["JPG","PNG","MP3","WAV"],a:1},
+{c:"tech",q:"¿Cuál es la unidad básica de información digital?",o:["Byte","Bit","Hertz","Píxel"],a:1},
+{c:"tech",q:"¿Qué compañía fabrica las tarjetas gráficas GeForce?",o:["AMD","Intel","NVIDIA","Qualcomm"],a:2},
+{c:"tech",q:"¿En qué saga aparece la ciudad ficticia de Raccoon City?",o:["Silent Hill","Resident Evil","Dead Space","Dino Crisis"],a:1},
+{c:"geo",q:"¿Cuál es la capital de la región peruana de Piura?",o:["Sullana","Piura","Talara","Paita"],a:1},
+{c:"geo",q:"¿Qué cultura construyó la ciudadela de Chan Chan?",o:["Chimú","Paracas","Chavín","Nazca"],a:0},
+{c:"geo",q:"¿En qué región del Perú se encuentra el cañón del Colca?",o:["Puno","Arequipa","Junín","Loreto"],a:1},
+{c:"geo",q:"¿Cuál es la capital del departamento peruano de Lambayeque?",o:["Chiclayo","Chimbote","Cajamarca","Tumbes"],a:0},
+{c:"geo",q:"¿Qué país tiene como capital a Ottawa?",o:["Australia","Canadá","Irlanda","Nueva Zelanda"],a:1},
+{c:"geo",q:"¿En qué país se encuentra la ciudad histórica de Petra?",o:["Egipto","Jordania","Líbano","Turquía"],a:1},
+{c:"geo",q:"¿Qué mar separa Europa de África en su parte occidental?",o:["Mar Báltico","Mar Mediterráneo","Mar del Norte","Mar Negro"],a:1},
+{c:"geo",q:"¿Cuál fue la capital del Imperio inca?",o:["Quito","Cusco","Lima","Cajamarca"],a:1},
+{c:"geo",q:"¿Qué país sudamericano no tiene salida al mar y limita con Perú?",o:["Chile","Bolivia","Ecuador","Colombia"],a:1},
+{c:"geo",q:"¿En qué año se fundó Lima por Francisco Pizarro?",o:["1535","1492","1542","1572"],a:0},
+{c:"geo",q:"¿Qué río atraviesa la ciudad de Londres?",o:["Sena","Támesis","Rin","Danubio"],a:1},
+{c:"geo",q:"¿En qué continente se encuentra Mongolia?",o:["Europa","Asia","África","Oceanía"],a:1},
+{c:"geo",q:"¿Qué país tiene como capital a Reikiavik?",o:["Noruega","Islandia","Finlandia","Dinamarca"],a:1},
+{c:"geo",q:"¿Qué civilización antigua desarrolló la escritura cuneiforme en Mesopotamia?",o:["Sumeria","Inca","Azteca","Fenicia"],a:0},
+{c:"geo",q:"¿En qué región peruana se ubica el parque nacional del Manu principalmente?",o:["Madre de Dios y Cusco","Piura y Tumbes","Tacna y Moquegua","Lima e Ica"],a:0},
+{c:"geo",q:"¿Cuál es el país más pequeño del mundo por superficie?",o:["Mónaco","San Marino","Ciudad del Vaticano","Liechtenstein"],a:2},
+{c:"geo",q:"¿Qué acontecimiento comenzó en Francia en 1789?",o:["Revolución francesa","Revolución industrial","Guerra de los Cien Años","Comuna de París"],a:0},
+{c:"geo",q:"¿Qué línea imaginaria divide la Tierra en hemisferios norte y sur?",o:["Trópico de Cáncer","Meridiano de Greenwich","Ecuador","Círculo polar ártico"],a:2},
+{c:"geo",q:"¿En qué país se encuentra el monte Kilimanjaro?",o:["Kenia","Tanzania","Etiopía","Sudáfrica"],a:1},
+{c:"geo",q:"¿Qué ciudad fue la capital del Imperio bizantino?",o:["Atenas","Constantinopla","Roma","Alejandría"],a:1},
+{c:"science",q:"¿Cuál es el gas más abundante en la atmósfera terrestre?",o:["Oxígeno","Nitrógeno","Dióxido de carbono","Argón"],a:1},
+{c:"science",q:"¿Cuántos planetas tiene el sistema solar según la clasificación actual?",o:["7","8","9","10"],a:1},
+{c:"science",q:"¿Qué órgano bombea la sangre por el cuerpo humano?",o:["Pulmón","Riñón","Corazón","Páncreas"],a:2},
+{c:"science",q:"¿Cuál es la unidad de fuerza en el Sistema Internacional?",o:["Julio","Newton","Vatio","Pascal"],a:1},
+{c:"science",q:"¿Qué tipo de animal es una rana?",o:["Reptil","Anfibio","Mamífero","Pez"],a:1},
+{c:"science",q:"¿Qué científico propuso las leyes del movimiento y la gravitación universal?",o:["Isaac Newton","Niels Bohr","Louis Pasteur","Gregor Mendel"],a:0},
+{c:"science",q:"¿Qué elemento químico tiene el símbolo Na?",o:["Nitrógeno","Sodio","Neón","Níquel"],a:1},
+{c:"science",q:"¿Cuál es el proceso por el que el agua líquida pasa a vapor?",o:["Condensación","Evaporación","Solidificación","Sublimación"],a:1},
+{c:"science",q:"¿Qué órgano humano filtra la sangre y produce orina?",o:["Bazo","Riñón","Estómago","Páncreas"],a:1},
+{c:"science",q:"¿Cuántos grados tiene un ángulo recto?",o:["45","90","180","360"],a:1},
+{c:"science",q:"¿Qué planeta es famoso por sus anillos visibles?",o:["Marte","Saturno","Mercurio","Venus"],a:1},
+{c:"science",q:"¿Qué instrumento se utiliza para medir la presión atmosférica?",o:["Barómetro","Higrómetro","Calibrador","Cronómetro"],a:0},
+{c:"science",q:"¿Cuál es el material natural más duro en la escala de Mohs?",o:["Cuarzo","Diamante","Topacio","Corindón"],a:1},
+{c:"science",q:"¿Qué parte de la planta absorbe principalmente agua y minerales del suelo?",o:["Flor","Raíz","Hoja","Fruto"],a:1},
+{c:"science",q:"¿Qué científico descubrió la penicilina en 1928?",o:["Alexander Fleming","Charles Darwin","Dmitri Mendeléyev","Robert Koch"],a:0},
+{c:"science",q:"¿Cuál es el océano más grande de la Tierra?",o:["Atlántico","Índico","Pacífico","Ártico"],a:2},
+{c:"science",q:"¿Qué nombre recibe el cambio de estado de sólido a líquido?",o:["Fusión","Ebullición","Condensación","Deposición"],a:0},
+{c:"science",q:"¿Qué vitamina es esencial para la coagulación normal de la sangre?",o:["Vitamina B12","Vitamina K","Vitamina C","Vitamina E"],a:1},
+{c:"science",q:"¿Qué artista esculpió la famosa estatua David del Renacimiento?",o:["Donatello","Miguel Ángel","Bernini","Rodin"],a:1},
+{c:"science",q:"¿Cuántos anillos tiene el símbolo olímpico?",o:["4","5","6","7"],a:1}
+];
+const triviaCategoryNames={tech:"VIDEOJUEGOS Y TECNOLOGÍA",geo:"GEOGRAFÍA E HISTORIA",science:"CIENCIA Y CULTURA GENERAL"};
+let triviaRunning=false,triviaEnded=false,triviaAnswered=false,triviaFrozen=false,triviaTimeLeft=15,triviaTimer=null,triviaAdvance=null,triviaCurrent=0,triviaDeck=[],triviaUsed=new Set(),triviaTotal=10,triviaScore=0,triviaCorrectCount=0,triviaWrongCount=0,triviaStreak=0,triviaBest=0,trivia5050Used=false,triviaFreezeUsed=false,triviaSkipUsed=false,triviaAudio=null;
+const trEl=id=>document.getElementById(id);
+function triviaStop(){triviaRunning=false;if(triviaTimer){clearInterval(triviaTimer);triviaTimer=null}if(triviaAdvance){clearTimeout(triviaAdvance);triviaAdvance=null}}
+function triviaResetToSetup(){triviaStop();triviaEnded=false;triviaAnswered=false;triviaFrozen=false;trEl("triviaSetup").hidden=false;trEl("triviaGame").hidden=true;trEl("triviaEndModal").style.display="none"}
+function triviaShuffle(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function triviaStart(){triviaStop();const cat=trEl("triviaCategory").value;triviaTotal=Number(trEl("triviaCount").value)||10;const primary=cat==="all"?triviaBank:triviaBank.filter(q=>q.c===cat);let pool=triviaShuffle(primary);if(pool.length<triviaTotal){const primarySet=new Set(primary);const reserve=triviaShuffle(triviaBank.filter(q=>!primarySet.has(q)));pool=pool.concat(reserve)}triviaDeck=pool.slice(0,triviaTotal);triviaUsed=new Set();triviaCurrent=0;triviaScore=0;triviaCorrectCount=0;triviaWrongCount=0;triviaStreak=0;triviaBest=0;trivia5050Used=false;triviaFreezeUsed=false;triviaSkipUsed=false;triviaEnded=false;triviaRunning=true;triviaFrozen=false;trEl("triviaSetup").hidden=true;trEl("triviaGame").hidden=false;triviaUpdateHud();triviaShowQuestion()}
+function triviaUpdateHud(){trEl("triviaScore").textContent=triviaScore.toLocaleString("es-PE");trEl("triviaStreak").textContent=triviaStreak;trEl("triviaMultiplier").textContent=triviaStreak>=5?"x3":triviaStreak>=3?"x2":"x1";trEl("triviaCorrect").textContent=triviaCorrectCount}
+function triviaShowQuestion(){if(!triviaRunning||triviaEnded)return;if(triviaCurrent>=triviaTotal){triviaFinish();return}const q=triviaDeck[triviaCurrent];triviaUsed.add(q);triviaAnswered=false;triviaFrozen=false;triviaTimeLeft=15;trEl("triviaCategoryLabel").textContent=triviaCategoryNames[q.c];trEl("triviaCounter").textContent=`${triviaCurrent+1}/${triviaTotal}`;trEl("triviaQuestion").textContent=q.q;trEl("triviaFeedback").textContent="";trEl("triviaTimerFill").style.width="100%";trEl("triviaTimerFill").classList.remove("urgent");triviaRenderAnswers();triviaUpdateJokers();if(triviaTimer)clearInterval(triviaTimer);triviaTimer=setInterval(triviaTick,100)}
+function triviaRenderAnswers(){const q=triviaDeck[triviaCurrent],host=trEl("triviaAnswers");host.innerHTML="";q.o.forEach((answer,i)=>{const b=document.createElement("button");b.type="button";b.className="trivia-answer";if(hackerTriviaAnswers&&i===q.a&&!triviaAnswered)b.classList.add("trivia-hacker-highlight");b.innerHTML=`<span class="letter">${"ABCD"[i]}</span><span></span>`;b.lastElementChild.textContent=answer;b.disabled=triviaAnswered;b.addEventListener("click",()=>triviaAnswer(i));host.appendChild(b)})}
+function triviaTick(){if(!triviaRunning||triviaAnswered||triviaFrozen)return;triviaTimeLeft=Math.max(0,triviaTimeLeft-.1);trEl("triviaTimerFill").style.width=(triviaTimeLeft/15*100)+"%";trEl("triviaTimerFill").classList.toggle("urgent",triviaTimeLeft<=5);if(triviaTimeLeft<=0)triviaAnswer(-1)}
+function triviaSound(ok){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;triviaAudio=triviaAudio||new AC();if(triviaAudio.state==="suspended")triviaAudio.resume();const now=triviaAudio.currentTime,osc=triviaAudio.createOscillator(),gain=triviaAudio.createGain();osc.type="triangle";osc.frequency.setValueAtTime(ok?740:190,now);if(ok)osc.frequency.exponentialRampToValueAtTime(1040,now+.12);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.12,now+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+.22);osc.connect(gain);gain.connect(triviaAudio.destination);osc.start(now);osc.stop(now+.23)}catch(e){}}
+function triviaAnswer(choice){if(!triviaRunning||triviaAnswered)return;triviaAnswered=true;if(triviaTimer){clearInterval(triviaTimer);triviaTimer=null}const q=triviaDeck[triviaCurrent],buttons=[...trEl("triviaAnswers").children],ok=choice===q.a;if(ok){triviaCorrectCount++;triviaStreak++;triviaBest=Math.max(triviaBest,triviaStreak);const mult=triviaStreak>=5?3:triviaStreak>=3?2:1;triviaScore+=Math.round(100*mult+triviaTimeLeft*5);trEl("triviaFeedback").textContent=`¡Correcto! +${Math.round(100*mult+triviaTimeLeft*5)} puntos · Racha x${mult}`;trEl("triviaFeedback").style.color="#087c59"}else{triviaWrongCount++;triviaStreak=0;trEl("triviaFeedback").textContent=choice<0?`¡Tiempo! La respuesta era ${"ABCD"[q.a]}. ${q.o[q.a]}`:`No era esa. Respuesta correcta: ${"ABCD"[q.a]}. ${q.o[q.a]}`;trEl("triviaFeedback").style.color="#c52e36"}buttons.forEach((b,i)=>{b.disabled=true;if(i===q.a)b.classList.add("correct");if(i===choice&&!ok)b.classList.add("wrong")});triviaSound(ok);triviaUpdateHud();triviaAdvance=setTimeout(()=>{triviaCurrent++;triviaShowQuestion()},1200)}
+function triviaUpdateJokers(){trEl("trivia5050").disabled=trivia5050Used||triviaAnswered;trEl("triviaFreeze").disabled=triviaFreezeUsed||triviaAnswered;trEl("triviaSkip").disabled=triviaSkipUsed||triviaAnswered;trEl("trivia5050").textContent=trivia5050Used?"✂️ 50/50 · Usado":"✂️ 50/50";trEl("triviaFreeze").textContent=triviaFreezeUsed?"❄️ Tiempo congelado · Usado":"❄️ Congelar Tiempo";trEl("triviaSkip").textContent=triviaSkipUsed?"⏭️ Salto usado":"⏭️ Saltar Pregunta"}
+function triviaUse5050(){if(!triviaRunning||triviaAnswered||trivia5050Used)return;trivia5050Used=true;const q=triviaDeck[triviaCurrent],wrong=triviaShuffle([0,1,2,3].filter(i=>i!==q.a)).slice(0,2);wrong.forEach(i=>trEl("triviaAnswers").children[i].classList.add("eliminated"));triviaUpdateJokers()}
+function triviaFreeze(){if(!triviaRunning||triviaAnswered||triviaFreezeUsed)return;triviaFreezeUsed=true;triviaFrozen=true;trEl("triviaFeedback").textContent="❄️ Tiempo congelado: esta pregunta ya no tiene límite de reloj.";trEl("triviaFeedback").style.color="#2463b5";triviaUpdateJokers()}
+function triviaSkip(){if(!triviaRunning||triviaAnswered||triviaSkipUsed)return;triviaSkipUsed=true;if(triviaTimer){clearInterval(triviaTimer);triviaTimer=null}const q=triviaDeck[triviaCurrent],pool=triviaShuffle(triviaBank.filter(x=>!triviaUsed.has(x)));if(pool.length){triviaDeck[triviaCurrent]=pool[0];triviaShowQuestion()}else{triviaAnswered=true;triviaAdvance=setTimeout(()=>{triviaCurrent++;triviaShowQuestion()},100)}triviaUpdateJokers()}
+function triviaFinish(){triviaStop();triviaEnded=true;triviaRunning=false;const rank=triviaCorrectCount>=Math.ceil(triviaTotal*.9)?"Enciclopedia Viviente":triviaCorrectCount>=Math.ceil(triviaTotal*.65)?"Cerebro Veloz":triviaCorrectCount>=Math.ceil(triviaTotal*.4)?"Explorador del Saber":"Novato Curioso";trEl("triviaFinalScore").textContent=triviaScore.toLocaleString("es-PE")+" PTS";trEl("triviaRank").textContent=rank;trEl("triviaFinalCorrect").textContent=triviaCorrectCount;trEl("triviaFinalWrong").textContent=triviaWrongCount;trEl("triviaBestStreak").textContent=triviaBest;trEl("triviaEndModal").style.display="grid"}
+function triviaBack(){triviaStop();trEl("triviaEndModal").style.display="none";showView("games")}
+trEl("triviaStart").addEventListener("click",triviaStart);trEl("triviaBack").addEventListener("click",triviaBack);trEl("triviaEndBack").addEventListener("click",triviaBack);trEl("triviaAgain").addEventListener("click",()=>{trEl("triviaEndModal").style.display="none";triviaResetToSetup()});trEl("trivia5050").addEventListener("click",triviaUse5050);trEl("triviaFreeze").addEventListener("click",triviaFreeze);trEl("triviaSkip").addEventListener("click",triviaSkip);
+/* ====================== FIN TRIVIA EXPRÉS ====================== */
+
+startNew();
+showView("home");
+</script>
+</body>
+</html>
